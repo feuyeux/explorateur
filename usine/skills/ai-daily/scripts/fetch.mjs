@@ -96,11 +96,16 @@ export function resolveUrl(source, opts = {}) {
   const since = opts.since ?? new Date(now - 36 * 3600_000)
   const sinceStr = since.toISOString().slice(0, 10)
   const todayStr = new Date(now).toISOString().slice(0, 10)
+  // ⚠️ 用 replaceAll 不用 replace：目前每个占位符在已注册的 URL 模板里都只
+  // 出现一次，.replace() 够用；但占位符不止一次时 .replace() 只换第一个，
+  // 后面的原样留在 URL 里（就是 standings.py 踩过的「占位符没填掉」那类
+  // 坑，查起来都会先怪『页面结构变了』）。换 replaceAll 对现有单次占位符
+  // 用法零行为差异，只是不再对未来的重复占位符按下隐患。
   return source.url
-    .replace('{SINCE}', sinceStr)
-    .replace('{DATE}', todayStr)
-    .replace('{SINCE_UNIX}', String(Math.floor(since.getTime() / 1000)))
-    .replace('{MIN_STARS}', String(opts.minStars ?? 60))
+    .replaceAll('{SINCE}', sinceStr)
+    .replaceAll('{DATE}', todayStr)
+    .replaceAll('{SINCE_UNIX}', String(Math.floor(since.getTime() / 1000)))
+    .replaceAll('{MIN_STARS}', String(opts.minStars ?? 60))
 }
 
 /** 默认抓取器：带超时与自定义 UA。 */
