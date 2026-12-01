@@ -227,6 +227,12 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
     gaps: list[str] = []
     page_meta = team.get("page") or {}
     brand = team.get("brand") or {}
+    # ⚠️ 真实踩过的坑：这一行必须在下面的 week_finished 循环之前赋值。
+    # 该循环里 `c.get("competition") or league_zh` 只要某场 competition 字段
+    # 为空就会求值到 league_zh——Python 一旦在函数体里任何位置给某个名字赋值，
+    # 它整个函数内都是局部变量；原来 league_zh 的赋值语句写在循环后面几十行，
+    # 这种情况下会直接 UnboundLocalError，而不是什么都不做或留白。
+    league_zh = league.get("zh") or ""
 
     # --- 本周比赛 ---
     selection = week_team.get("selection")
@@ -339,7 +345,6 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
         league_pts = league_row.get("pts")
         league_pl = league_row.get("pl")
 
-    league_zh = league.get("zh") or ""
     m0 = matches[0] if matches else None
     matchup = ""
     if m0:
@@ -868,6 +873,29 @@ def selftest() -> int:
     check("队名认不出就不是这支队", not match_team("Real Madrid", teams["milan"]))
     check("队名别名能认（AC Milan）", match_team("AC Milan", teams["milan"]))
     check("中文名能认", match_team("AC米兰", teams["milan"]))
+
+    # --- 回归：本周已完赛场次里某场缺 competition 字段不许崩 ---
+    # 这条锁住的是真实踩过的坑：week_finished 循环里
+    # `c.get("competition") or league_zh` 一旦求值到 league_zh，
+    # 必须是函数一开始就赋好的那个局部变量，不能等到循环后面才赋值
+    # （那样会是 UnboundLocalError，不是漏填或留白）。
+    week_no_comp = json.loads(json.dumps(week))
+    week_no_comp["teams"]["milan"]["selection"] = {
+        "date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
+        "score": "2-4", "competition": None, "finished": True,
+    }
+    week_no_comp["teams"]["milan"]["candidates"] = [
+        {"date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
+         "score": "2-4", "competition": None, "finished": True},
+    ]
+    try:
+        rep_noc = build(week_no_comp, standings, raw, teams, leagues)
+        milan_noc = rep_noc["pages"][0]
+        check("本周赛果一览里 competition 为空时退到联赛中文名，不崩",
+              milan_noc["week_finished"][0]["competition"] == "意甲",
+              str(milan_noc["week_finished"]))
+    except UnboundLocalError as exc:
+        check("本周赛果一览里 competition 为空时退到联赛中文名，不崩", False, repr(exc))
 
     # --- 反例 6：比分拆解 ---
     check("比分拆解", score_of({"score": "2-4"}) == (2, 4))
