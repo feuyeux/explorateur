@@ -95,6 +95,21 @@ def esc(text) -> str:
     return html.escape(str(text if text is not None else ""))
 
 
+def masthead_big_name(masthead_en: str | None) -> str:
+    """masthead_en 去掉结尾的 ' Weekly' 后缀，剩下整段都是大字。
+
+    之前这里用 `.split(' ')[0]` 只取第一个词——对 'ROSSONERI Weekly' 这种
+    单词名没问题，但 teams.json 里 `BVB 09 Weekly`／`PARIS SAINT-GERMAIN
+    Weekly` 的大名本身带空格：`split(' ')[0]` 会把 '09' 和 'SAINT-GERMAIN'
+    吞掉，报头只剩 'BVB' / 'PARIS'。改成去掉结尾的 'Weekly' 后缀，保留
+    前面完整的大名，不管它有几个词。
+    """
+    name = (masthead_en or "").strip()
+    if name.lower().endswith(" weekly"):
+        name = name[: -len(" weekly")].rstrip()
+    return name
+
+
 def fixture_card(fx: dict, ink: str, dim: str, rule: str) -> str:
     """底部赛程卡：日期行 / 对阵 / 比分（或开球时间）+ 结果徽章 / 一行小注。
 
@@ -426,7 +441,7 @@ def team_page_html(page: dict) -> str:
   <div class="masthead">
     <div class="zh">{esc(page.get('masthead_zh'))}</div>
     <div class="en">
-      <div class="name">{esc(page.get('masthead_en', '')).split(' ')[0]}</div>
+      <div class="name">{esc(masthead_big_name(page.get('masthead_en', '')))}</div>
       <div class="sub">Weekly</div>
     </div>
   </div>
@@ -719,6 +734,10 @@ def selftest() -> int:
     }
     out = team_page_html(page)
     check("队页含报头", "米兰周报" in out)
+    check("报头大名跨多个单词时不被截断（BVB 09／PARIS SAINT-GERMAIN 不丢字）",
+          masthead_big_name("BVB 09 Weekly") == "BVB 09"
+          and masthead_big_name("PARIS SAINT-GERMAIN Weekly") == "PARIS SAINT-GERMAIN"
+          and masthead_big_name("ROSSONERI Weekly") == "ROSSONERI")
     check("队页背景色写进 CSS", "background:#FB090B" in out)
     check("队页含城市行", "Milano · Italia" in out)
     check("队页含名次条", "意甲第 4 · 30 分" in out)
