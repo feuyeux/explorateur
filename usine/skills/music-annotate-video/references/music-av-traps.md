@@ -229,5 +229,5 @@ Firecrawl 的图片结果给的是 `imageUrl`（直链/缩略图）+ `url`（出
 尚未脚本化、建议随 `@feuille/music` 归流时补 vitest 的四条：
 TDZ 空帧字节数（§5）、逐场景对账（§14）、preroll 音画差（§8）、
 含墨覆盖率迁进 core（§10，目前是独立 mjs；阈值与反向用例已定）。
-范式参考 `match-recap-video/scripts/check_windows.py selftest`：好例全过 +
-坏例全抓。
+范式参考 `league-weekly-report/scripts/standings.py --selftest`：好例全过 +
+坏例全抓（同一套「反向验证要有好数据放行 + 坏数据必抓」的写法）。
