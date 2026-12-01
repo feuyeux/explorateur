@@ -439,9 +439,9 @@ describe("inject 声明 ↔ apply 实际取用的 ctx 服务", () => {
 // 真实存在：这是「文档不许漂移」的最小可机检形态。
 //
 // 口径：旗标 = **库层源码**或**该 skill 自己的 scripts/*.py** 里以字符串字面量
-// 出现的 '--xxx'（即真实可传的旗标）。skill 本地脚本（如 match-recap-video 的
-// 五个 Python）是真实可跑的入口，与库层同权——只认库层会把 match-recap 的
-// --stitch / --fact-pack 判成幻觉旗标，而它们天天在跑（2026-11-02 实测：本检查
+// 出现的 '--xxx'（即真实可传的旗标）。skill 本地脚本（如 league-weekly-report 的
+// 几个 Python）是真实可跑的入口，与库层同权——只认库层会把它的
+// --selftest / --standings 判成幻觉旗标，而它们天天在跑（2026-11-02 实测：本检查
 // 在 HEAD 上就已经红）。同 skill 的 scripts 才算数：A skill 的文档写 B skill 的
 // 脚本旗标仍然要红。排除两类噪音：① 测试目录里的假旗标；② SKILL.md 里的
 // CSS 自定义属性（`--gold: #b8860b` 这种排版记号，不是 CLI 旗标）。
