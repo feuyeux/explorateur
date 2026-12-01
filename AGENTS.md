@@ -25,7 +25,7 @@
 
 ## 三、技能库（复用入口）
 
-**本工程的技能库在 `usine/skills/`**——仓库资产，随 git 版本化，共 14 个自建 SKILL（**唯一权威清单是 `usine/skills/*/SKILL.md` 的目录列举**；本表列漏了只会让人少看见一个，不会让路由失效，但漏了就补上）：
+**本工程的技能库在 `usine/skills/`**——仓库资产，随 git 版本化，共 15 个自建 SKILL（**唯一权威清单是 `usine/skills/*/SKILL.md` 的目录列举**；本表列漏了只会让人少看见一个，不会让路由失效，但漏了就补上）：
 
 | skill | 用途 |
 |---|---|
@@ -42,6 +42,7 @@
 | `multilingual-video-publishing` | 平台发布 + 合合集 + 核验 |
 | `storyteller-video` | 多幕评书成片（说书人 + 景/镜/转场） |
 | `league-weekly-report` | 五大联赛周报（每队一页报纸版面 + 五联赛排名页；队色背景；取不到就留白降级） |
+| `ai-daily` | AI 行业日报（29 家信源抓取 + 相关性闸 + 数字对账改写 → 头版导览 + 6 版详情；**摘要必须是资讯本身，信源视角的元描述一律退回**） |
 | `video-generation` | 视频生成母版（选线/提交确认/取回冻结） |
 
 - **总路由表**：[usine/skills/README.md](usine/skills/README.md)——先判断在哪一层，再选 skill；每个 skill 的 description 自带排除语句（Not for …），路由靠它而不是靠猜。

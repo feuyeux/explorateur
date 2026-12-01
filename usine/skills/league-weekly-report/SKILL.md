@@ -176,6 +176,7 @@ python3 <skill>/scripts/check_roster.py selftest
 - 实拍母版压字幕、配文视频 → `multilingual-video-poetry`
 - 生成 BGM 床 / 定床位 → `bgm-bed`（周报是静态版面，无音轨）
 - 人物小传 / 多幕评书成片 → `storyteller-video`
+- **AI 行业的日报 / 每日报纸版面** → `ai-daily`（同为报纸版式，但信源是 29 家 AI 媒体与官方博客，六栏目是模型/论文/工具/开源/基建/政策，**不收足球**）
 
 **⚠️ 视频线已退役。** 本 skill 曾经叫 `match-recap-video`，做的是「集锦母版 → 旁白解说成片」——那条线**整体废弃**：比分牌实测映射、逐窗写词、TTS 校窗、字幕卡烧录、混音装配那一整套视频能力已从本 skill 删除。**要解说视频 → `multilingual-video-poetry`**（实拍母版配文线）；要海报驱动的成片 → `karaoke-video`。
 
