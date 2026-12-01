@@ -476,7 +476,11 @@ function skillScriptFlags(): Map<string, Set<string>> {
         if (e === "__pycache__") continue
         const p = join(dir, e)
         if (statSync(p).isDirectory()) { walk(p); continue }
-        if (!p.endsWith(".py")) continue
+        // **.py / .mjs / .ts 都算**：旗标是「skill 自己的脚本真实可传的参数」，
+        // 跟脚本用什么语言写无关（与 extraScriptFlags 同一口径）。
+        // 只认 .py 时，Node 写的 skill（如 ai-daily）**每一个**旗标都会被判成
+        // 幻觉旗标——检查从「抓幻觉」退化成「按语言歧视」，红的是对的文档。
+        if (!/\.(py|mjs|ts)$/.test(p)) continue
         const t = readFileSync(p, "utf8")
         for (const m of t.matchAll(/['"](--[a-z][a-z0-9-]*)['"]/g)) flags.add(m[1]!)
       }
