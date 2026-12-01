@@ -1,4 +1,6 @@
-# 联赛事实源实测矩阵
+
+⚠️ 本节记的是**已退役视频线**（`match-recap-video`，见 SKILL.md「视频线已退役」）当年验证出来的检索策略，留下来是给下游视频/发布类 skill 参考；`find_master.py` 本身不在这个 skill 的 `scripts/` 里，**本 skill 不执行这一步**。`assets/leagues.json` 的 `highlights` 字段（`strategy` / `official_channels`）就是这份策略的落点。
+
 
 **这份文档回答两个问题**：① 某联赛的**比赛**官方站能给什么、不能给什么；② 某联赛的**积分榜**官方站能给什么、不能给什么。结论不是「都能」，是**分层的**——照抄意甲的做法去做法甲会翻车。
 
@@ -326,8 +328,8 @@ Substitution, Paris Saint Germain. David Boly replaces Achraf Hakimi.
 1. `assets/leagues.json` —— 若该联赛还没有适配器，加一条（URL 模板 / 事件流形态 /VAR 是否明列 / 母版策略）。**先实抓验证再写**，并把验证日期与样例记进 `verified`。
 2. `assets/teams.json` —— 加一条：中文名、英文名、`league`、俱乐部 slug 与 id（**这两项各联赛含义不同**：英超是数字 id、法甲是赛季绑定的 id、德甲是 `DFL-CLU-…`、西甲是 slug）、官方集锦频道、品牌色、原声语言、宿敌表。
 3. 跑 `python3 scripts/resolve_match.py <key> --dry-run` 看它打算抓哪几个面；再跑真抓，核对 fact pack 的每个字段是否可解析。德甲/英超的 fact pack 会带 `lineup_url`（liveticker→/lineup、overview→/lineups）；阵容仍要单独取。
-4. 跑 `python3 scripts/verify_all.py`（十二个 selftest 聚合回归），或逐个：`resolve_match.py selftest` · `resolve_week.py --selftest` · `uefa_facts.py --selftest` ·`check_windows.py selftest` · `find_master.py --selftest` · `probe_scoreboard.py selftest` ·`read_scoreboard.py selftest`。
-5. 跑 `python3 scripts/find_master.py <key>` 看官方频道候选是否排得出来；第一名不是官方频道或比分对不上，说明 `official_channels` 或检索词要改。
+4. 跑 `python3 scripts/verify_all.py`（九个 selftest 聚合回归，见 SKILL.md「一条线跑通」），或逐个：`resolve_match.py selftest` · `resolve_week.py --selftest` · `uefa_facts.py --selftest` · `standings.py --selftest` · `build_report.py --selftest` · `build_pages.py --selftest` · `render_pages.py --selftest` · `check_pages.py --selftest` · `check_roster.py selftest`。
+5. ⚠️ `find_master.py` / `check_windows.py` / `probe_scoreboard.py` / `read_scoreboard.py` 是已退役的视频线（见 SKILL.md「视频线已退役」）留下的脚本名，本 skill 的 `scripts/` 目录里**已经没有这几个文件**——新增球队时不要再按这些命令去验。`official_channels` 只是 `assets/leagues.json` 的 `highlights` 字段，供下游视频/发布类 skill 读取，核对字段写得对不对即可，不用跑脚本。
 
 **不要**把球队专有事实（某场比分、某个进球分钟）写进 `SKILL.md` 或 `teams.json` —— 那是**每场比赛的事实**，走官方比赛页。注册表只放**不随比赛变的东西**：URL 模式、频道、队色、口径。
 
