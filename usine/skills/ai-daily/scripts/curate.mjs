@@ -154,9 +154,18 @@ function stripGrouping(s) {
  *
  * `scaled('2.2', 9)` → '2200000000'；`scaled('177', 9)` → '177000000000'。
  * 小数靠右移位数消化（2.2 → 22 × 10^(9-1)）。
+ *
+ * ⚠️ 小数位数不能超过量级本身的精度：`scaled('1.23456', 3)`（千）若直接按
+ * `pow - fracPart.length` 算，exp 会是负数，`10n ** -2n` 直接抛
+ * `RangeError: Exponent must be non-negative`——这不是假设，是模型输出里
+ * 任何「千/万/k」前出现 4 位以上小数就会炸穿 grounded()，进而把
+ * curate() 的整批改写捕获成 catch 分支（该批次剩余条目的改写结果丢失但
+ * 不报具体原因）。小数位数本来就超出了这个量级该有的精度，截断到 pow
+ * 位是合理的退化，不是编造数字。
  */
 function scaled(raw, pow) {
-  const [intPart, fracPart = ''] = String(raw).split('.')
+  const [intPart, fracPartRaw = ''] = String(raw).split('.')
+  const fracPart = fracPartRaw.slice(0, pow)
   const digits = BigInt(intPart + fracPart)
   const exp = pow - fracPart.length
   return (digits * 10n ** BigInt(exp)).toString()
@@ -165,7 +174,9 @@ function scaled(raw, pow) {
  * 从文本里抽出数值 token：{ raw（去分位的数字串）, value（带量级的精确值；无量级时等于 raw）, hasScale }。
  *
  * @param {string} text
- * @returns {Array<{raw: string, value: string, hasScale: boolean}>}
+ * @returns {Array<{raw: string, value: string, hasScale: boolean, index: number}>}
+ *   `index` 是该数字在 text 里的起始字符位置——grounded() 用它来精确豁免
+ *   「紧跟着月字的那一次出现」，而不是按数值豁免同文本里所有同值数字。
  */
 export function numericTokens(text) {
   const out = []
@@ -181,26 +192,7 @@ export function numericTokens(text) {
       if (SCALE_WORDS.has(lw)) pow = SCALE_WORDS.get(lw)
       else if (SCALE_LETTERS.has(lw) && word.length === 1) pow = SCALE_LETTERS.get(lw)
     }
-    out.push({ raw, value: pow > 0 ? scaled(raw, pow) : raw, hasScale: pow > 0 })
-  }
-  return out
-}
-
-/**
- * 模型输出里「N 月」形式的月份：N 落在 1–12 时单列出来。
- *
- * **为什么单列**：原文写 December、中文写「12 月」——翻译等价，不是编造。
- * 但只有**紧跟「月」字**的数字才算月份（"12 个"不算），
- * 否则原文里出现 December 就会把任意「12」都放行。
- */
-function monthNumbers(text) {
-  const out = new Set()
-  const re = /(\d{1,2})\s*月/g
-  const s = String(text ?? '')
-  let m
-  while ((m = re.exec(s)) !== null) {
-    const n = Number(m[1])
-    if (n >= 1 && n <= 12) out.add(n)
+    out.push({ raw, value: pow > 0 ? scaled(raw, pow) : raw, hasScale: pow > 0, index: m.index })
   }
   return out
 }
@@ -224,15 +216,30 @@ function sourceHasMonth(src, n) {
  *    只认紧跟「月」字的数字，「12 个」不适用。
  *
  * 不做「3→三」的中文数字互转：中文数字本来就无法机械对账，放它进来只会制造噪声。
+ *
+ * ⚠️ 「只认紧跟月字的数字」这条必须按**出现位置**豁免，不能按数值豁免——
+ * 2026-12-01 之后发现的真实漏洞：「将于12月在12个国家同步发布」里，第一个
+ * 12 紧跟「月」是真月份；第二个 12（个国家）是编造的，但旧写法按
+ * `allowedMonths.has(Number(t.raw))` 只看数值，两个 12 数值相同、原文又真有
+ * December，于是把编造的「12 个国家」也一起放行了。改成记录「月」字出现的
+ * 具体字符位置（monthOccurrenceIndex），只豁免那一次 token，不豁免同文本
+ * 里数值恰好相同的其他 token。
  */
 export function grounded(text, sourceText) {
   const src = String(sourceText ?? '')
   const srcNorm = stripGrouping(src)
   const srcValues = new Set(numericTokens(src).map((t) => t.value))
-  const allowedMonths = monthNumbers(text)
+  const s = String(text ?? '')
+  const monthOccurrenceIndex = new Set()
+  const monthRe = /(\d{1,2})\s*月/g
+  let mm
+  while ((mm = monthRe.exec(s)) !== null) {
+    const n = Number(mm[1])
+    if (n >= 1 && n <= 12 && sourceHasMonth(src, n)) monthOccurrenceIndex.add(mm.index)
+  }
   const missing = []
-  for (const t of numericTokens(text)) {
-    if (allowedMonths.has(Number(t.raw)) && sourceHasMonth(src, Number(t.raw))) continue
+  for (const t of numericTokens(s)) {
+    if (monthOccurrenceIndex.has(t.index)) continue
     // **带量级的 token 只按值判**：原文「177-Billion」里有「177」，
     // 但模型说「177 亿」是差 10 倍的事实错误——裸数字逐字符命中**不能**放行它。
     if (t.hasScale) {

@@ -452,6 +452,30 @@ describe('ai-daily LLM 改写层', () => {
     expect(grounded('分 3,3 两步', 'the agent takes 3 turns and 3 steps').ok).toBe(true)
   })
 
+  // ── 回归：量级小数位超过量级本身精度不许崩（真实踩过的坑）──
+  //
+  // scaled() 原来直接用 `pow - fracPart.length` 当 BigInt 指数：小数位数一旦
+  // 超过量级本身的精度（比如「千」只有 3 位精度，模型却写了 5 位小数），
+  // 指数就是负数，`10n ** 负数` 直接抛 RangeError——这个异常会在 curate()
+  // 批量改写时被吞掉（整批标成失败但具体哪条、为什么都丢了），不是优雅降级。
+  test('数字对账·不许崩：量级小数位数超过量级精度时不抛异常', () => {
+    expect(() => grounded('融资 1.23456千 美元', 'raised a lot')).not.toThrow()
+    expect(() => grounded('参数规模 1.23456万', 'a large model')).not.toThrow()
+    expect(() => grounded('耗时 1.2345k 秒', 'took a while')).not.toThrow()
+  })
+
+  // ── 回归：月份豁免必须按出现位置，不能按数值（真实踩过的坑）──
+  //
+  // 「将于12月在12个国家同步发布」：第一个 12 紧跟「月」是真月份（原文确实
+  // 提到 December，翻译等价，该放行）；第二个 12（个国家）是编造的，原文根本
+  // 没提这件事。旧写法 `allowedMonths.has(Number(t.raw))` 只看数值，两个 12
+  // 数值相同、原文又真有 December，于是把编造的「12 个国家」也一起放行了。
+  test('数字对账·不许误放行：月份等价只豁免紧跟"月"字的那一次，同数值的其他数字仍要被抓', () => {
+    const bad = grounded('将于12月在12个国家同步发布', 'The rollout is planned for December across several regions.')
+    expect(bad.ok, `应抓到编造的「12个国家」，实际 missing=${bad.missing.join(',')}`).toBe(false)
+    expect(bad.missing).toContain('12')
+  })
+
   // ── 预览产物清理（2026-12-01 实测踩坑）──
   // 预览目录留着上一轮的图，人眼核验时打开的可能是旧版面：
   // 那一轮头版已是 195 条，但 `index.png` 还停在上一轮的 190 条。
