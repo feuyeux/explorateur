@@ -42,6 +42,8 @@ build/
 *.tsbuildinfo
 
 # ── 测试与静态检查缓存 ────────────────────────────────────
+# npm 调试日志缓存（npm_config_cache 指进仓库时落在 cwd，可随时再生）
+.npmcache/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
