@@ -1,0 +1,58 @@
+[
+ {
+  "family": "Food SC",
+  "google": "Noto+Serif+SC:wght@400;600;700",
+  "text": "01…①②③④⑤⑥「」中为从伯俄信六到印句地希式得德感我拉文日望来气汉法牙猜班确种第腊英西觉认语轻重阿集韩，=ADEGLNRSTU·■原号序本深色说配音二十对照言",
+  "classes": [
+   "f-sc"
+  ]
+ },
+ {
+  "family": "Food JP",
+  "google": "Noto+Sans+JP:wght@500",
+  "text": "…いうえしじすだてとなる信思感推日本測確考語",
+  "classes": [
+   "f-jp"
+  ]
+ },
+ {
+  "family": "Food KR",
+  "google": "Noto+Sans+KR:wght@500",
+  "text": "…각겠겨고국껴느라면생신어여요작좋짐한해확",
+  "classes": [
+   "f-kr"
+  ]
+ },
+ {
+  "family": "Food Arabic",
+  "google": "Noto+Sans+Arabic:wght@500",
+  "text": "آأابةتجدرضظعفقكلمني…",
+  "classes": [
+   "f-ar"
+  ]
+ },
+ {
+  "family": "Food Hebrew",
+  "google": "Noto+Sans+Hebrew:wght@500",
+  "text": "אבהוחטימנסעצקרשת…",
+  "classes": [
+   "f-he"
+  ]
+ },
+ {
+  "family": "Food Deva",
+  "google": "Noto+Sans+Devanagari:wght@500",
+  "text": "ँंअउऐकगचझतदनमयरलसहािीुूेैो्…",
+  "classes": [
+   "f-deva"
+  ]
+ },
+ {
+  "family": "Food West",
+  "google": "Noto+Sans:wght@400;500;600;700",
+  "text": "'(),-ABCDEFGHIJKLMNOPRSUWabcdefghiklmnopqrstuvyçèñûΕΘΝΠΥάέίαγεζηθικλμνοπρςστυωόύώДНПРЯавгдеийклмнорстучью…/0123456789TV·",
+  "classes": [
+   "f-west"
+  ]
+ }
+]

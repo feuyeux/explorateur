@@ -75,6 +75,7 @@ description: >
 
 - 单词图鉴（一个词一张生成式图像，不走渲染/合片）→ `vocab-infographic`
 - 一道菜/一样吃的 × 12 语 → `tools/foodnames`（姊妹产线，无 skill）
+- **短语句式**（一句话 × 12 语种，无插画、双语对照行）→ `phrase-series`（同族姊妹 skill）
 - 海报的字体子集 / 逐字着色 / 封面变体 → `one-page-poster`（实现归
   `@feuille/poster`，12 语种规范顺序的唯一事实源也在它 §Conventions）
 - 实拍母版 → `video-generation`；写发布词 → `publish-copy`；点发布 →

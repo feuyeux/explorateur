@@ -1,6 +1,6 @@
 # Skills 总路由
 
-十五个 skill,三层。**先判断在哪一层,再选 skill**。
+十六个 skill,三层。**先判断在哪一层,再选 skill**。
 
 ## 层次
 
@@ -12,7 +12,8 @@
 ┌─ 成品层（出画面）───────────────────────────────────────┐
 │  Cluster A 画面由渲染生成                                 │
 │    one-page-poster → karaoke-video（单卡片）              │
-│                      └→ storyteller-video（多幕评书导演层）│
+│                      ├→ storyteller-video（多幕评书导演层）│
+│                      └→ phrase-series（一句话×12 语种系列）│
 │  Cluster B 画面是实拍                                     │
 │    video-generation（出母版）→ multilingual-video-poetry  │
 └──────────────────────────────────────────────────────────┘
@@ -25,6 +26,7 @@
 └──────────────────────────────────────────────────────────┘
 ┌─ 系列产线层（N 集 × 12 语种的批量成片）─────────────────┐
 │  fruit-vocab-series  水果系列（每集 4 种 × 10 集，插画贴纸）│
+│  phrase-series       短语句式系列（每集 6 句 × 12 语种，无插画）│
 └──────────────────────────────────────────────────────────┘
 ┌─ 音频层（成片线共用）────────────────────────────────────┐
 │  bgm-bed            底床生成（Lyria / 本地合成 / MCode 内置音乐）   │
@@ -55,6 +57,7 @@ token 从词换成音符/和弦，时间轴从乐谱真值或录音实测对齐�
 | 一页纸海报 / 12 语种排版 / 逐字着色 | `one-page-poster` | 内容清单 + 网格规格 + 配色 | 成片视频 |
 | 一个词 → 一张 12 语种词汇图鉴（生成式图像） | `vocab-infographic` | 一个名词/动词 + 逐词过审的 12 语种词表 + 中央主体描述 + 主题 | HTML/CSS 排版、成片、生图调用本身 |
 | **水果系列 12 语种视频**（每集 4 种水果 × 10 集；扁平贴纸插画 + 12 语分格海报 + 卡拉OK 成片） | `fruit-vocab-series` | 过审的全系词表（40×12）+ 插画风格打样验收 | 单词图鉴（→ vocab-infographic）、菜品系列（→ tools/foodnames）、实拍画面 |
+| **短语句式系列 12 语种视频**（每集 6 条句式 × 12 语种；源语句 + 各语种说法的对照海报与卡拉OK 成片；无插画） | `phrase-series` | 人审底稿（6×12 说法 + 省略号位置）+ 12 音色 + 画幅 | 单词系列（→ fruit-vocab-series）、单卡片通用产线（→ karaoke-video） |
 | 海报/卡片 → 旁白视频（逐词高亮） | `karaoke-video` | 已有海报 + 各语种文案 + 音色 | 实拍画面 |
 | **真实录音的欣赏科普视频**（乐谱-录音对齐 + 听辨标注 + 帧精确装配；可选 Firecrawl 史料图） | `music-annotate-video` | 公有领域录音 + 乐谱真值（MIDI/谱例）+ 实测时间码 + 选段方案（可选：史料图 + 许可记录） | 词级卡拉OK语言课、实拍字幕、生成式画面 |
 | **赛事解说视频**（比分牌实测映射 + 进程×画面双轴旁白 + 旁白锚点绝对落位 + 阵容/进球/换人 + **双语字幕卡**（解说语 + 中文，覆盖注册表 14 语种）+ 双平台收尾：B站横版首页图 + 抖音竖版首页图 + 两份发布描述；**无 BGM**） | `multilingual-video-poetry`（实拍母版配文线；赛事专用那条线已退役） | 实拍母版 + 配文 | 海报/卡片画面、竖版成片、BGM 床 |
@@ -77,7 +80,7 @@ token 从词换成音符/和弦，时间轴从乐谱真值或录音实测对齐�
 
 | 层 | Cluster A 海报驱动 | Cluster B 实拍驱动 | Cluster C 真实录音驱动 | Cluster D 周报版面 | Cluster E AI 日报版面 | 完成判据 |
 |---|---|---|---|---|---|---|
-| 画面层 | `one-page-poster` → `karaoke-video`（单卡片）或 `storyteller-video`（多幕评书） | `multilingual-video-poetry` | `music-annotate-video`（乐谱/录音对齐 + 音符和弦标注） | `league-weekly-report`（6 页 HTML → 1080×1440 PNG） | `ai-daily`（头版 + 6 版详情 HTML） | build 退出 0 + `verify_sync` 全过（A）/ 母版与字幕验收（B）/ 逐场景对账 0 帧 + 含墨扫描 + `validate-facts` 全过（C）/ `check_pages` 全过（D）/ `check_daily` 全过（E） |
+| 画面层 | `one-page-poster` → `karaoke-video`（单卡片）或 `storyteller-video`（多幕评书）或 `phrase-series`（短语句式系列） | `multilingual-video-poetry` | `music-annotate-video`（乐谱/录音对齐 + 音符和弦标注） | `league-weekly-report`（6 页 HTML → 1080×1440 PNG） | `ai-daily`（头版 + 6 版详情 HTML） | build 退出 0 + `verify_sync` 全过（A）/ 母版与字幕验收（B）/ 逐场景对账 0 帧 + 含墨扫描 + `validate-facts` 全过（C）/ `check_pages` 全过（D）/ `check_daily` 全过（E） |
 | 音频层 | `bgm-bed`（各线读同一条床，压法不同） | 同左 | 真实录音摘录 + TTS 旁白（**不生成床**；旁白期 ducking） | **不适用**（静态版面，无音轨） | **不适用**（静态版面，无音轨） | `gen_bgm` 判据全绿，床长 ≥ 成片时长（A/B）/ `audio.tracks[]` 偏移与 envelope 实测，聆听段全电平（C） |
 | 混后验收 | 床位 15–18 dB · 连续性 ≥ −45 dBFS · 平稳性 ≤ 12 dB · LUFS 配比 ≥ 8 dB | 同左（侧链压法） | −14 LUFS / TP −1.5 / LRA 11 · 音画流差 <50ms | **不适用**；改判：每页数字可溯源 + 底色实测 + 降级显式标注 | **不适用**；改判：摘要可溯源 + 数字逐字对账 + 失败信源显示为「失败」 | 五项全过（A/B）/ 响度与音画差全过（C），数字记进项目文档 / `check_pages` 全过（D）/ `check_daily` 27 项全过（E） |
 | 收尾层 | `publish-copy`：竖屏 → 小红书/抖音，横屏 → B站 | 同左 | 同左 + 制作信息页（credit 卡长固定、数字实测） | 同左 + `publish/facts.json` 数字溯源表 | 同左 + `items.json` 机读台账（每条带来源与原文链接） | 每平台一份 `publish/*.md` + no-hard-wrap 自检 0 违规；C 另需 `facts/sources` 校验 0 错；D 另需 `build_publish_facts` 产表 |

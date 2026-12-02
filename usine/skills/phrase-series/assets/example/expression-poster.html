@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>「我认为」六句式 · Twelve Languages</title>
+<style>
+/*__FONTS__*/
+:root {
+  --paper: #f7f2e6;
+  --ink:   #2c2620;
+  --line:  #d9cdb7;
+  --vowel: #c9403a;
+  --cons:  #2f5d9e;
+  --mut:   #a2967f;
+  --sub:   #8a7e6c;
+  --gold:  #b8860b;   /* title accent — used ONLY by the top-left hanzi */
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { background: #e8e2d4; }
+.poster {
+  width: 1240px; height: 1754px;
+  margin: 0 auto; background: var(--paper);
+  color: var(--ink);
+  font-family: "Food West", "Noto Sans", sans-serif;
+  display: flex; flex-direction: column;
+  padding: 46px 50px 40px;
+}
+
+/* ---------- header ---------- */
+header { display: flex; align-items: flex-end; justify-content: space-between; }
+.title-zh {
+  font-weight: 700; font-size: 88px; line-height: 1;
+  letter-spacing: .06em; color: var(--gold);
+}
+.title-sub {
+  margin-top: 14px; font-size: 17px; color: var(--sub);
+  letter-spacing: .14em;
+}
+.title-sub b { color: var(--ink); font-weight: 700; }
+.legend { display: flex; flex-direction: column; gap: 7px; padding-bottom: 6px; }
+.legend .li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--sub); }
+.legend .li b { color: var(--ink); font-weight: 500; font-size: 15px; }
+.dot { width: 15px; height: 15px; border-radius: 50%; flex: none; }
+.dot.v { background: var(--vowel); }
+.dot.c { background: var(--cons); }
+.dot.n { background: var(--mut); }
+.dot.cv { background: linear-gradient(135deg, var(--cons) 49.5%, var(--vowel) 50.5%); border-radius: 3px; }
+.dot.ink { background: var(--ink); border-radius: 3px; }
+
+.rule { border-bottom: 2.5px solid var(--ink); margin: 26px 0 0; }
+
+/* ---------- grid ---------- */
+.grid {
+  flex: 1; margin-top: 26px; min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 1.5px; background: var(--line);
+  border: 1.5px solid var(--line);
+}
+.cell {
+  background: var(--paper); display: flex; flex-direction: column;
+  padding: 18px 20px 14px; min-height: 0; min-width: 0; overflow: hidden;
+}
+.cellhead { display: flex; justify-content: space-between; align-items: baseline; flex: none; }
+.lang { font-size: 15.5px; color: var(--ink); letter-spacing: .06em; }
+.lang small { color: var(--mut); font-size: 12.5px; letter-spacing: .1em; margin-left: 7px; font-weight: 500; }
+.natv { font-size: 13px; color: var(--mut); }
+
+.wordbox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+           padding: 4px 0 8px; }
+
+/* the big word — size set per-cell by the fit script below */
+.word { white-space: nowrap; line-height: 1.28; }
+.v { color: var(--vowel); }
+.c { color: var(--cons); }
+.n { color: var(--mut); }
+.cv {
+  background: linear-gradient(135deg, var(--cons) 49.5%, var(--vowel) 50.5%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.t { color: transparent; }               /* hidden spacing letter in overlay layers */
+
+/* source tag: 本土词 / 借自日语 —— the series' point */
+.tagrow { flex: none; display: flex; justify-content: center; margin: 0 0 7px; }
+.tag {
+  font-family: "Food SC", "Noto Serif SC", serif;
+  font-size: 15px; color: var(--sub);
+  border: 1px solid var(--line); border-radius: 11px;
+  padding: 1px 11px; letter-spacing: .06em; white-space: nowrap;
+}
+
+/* Korean: direct in-glyph coloring — each syllable is an inline-block whose ink
+   is painted by stacked hard-edged background patches under background-clip:text.
+   Patch geometry measured by `feuille poster measure-korean` on THIS project's
+   own subset (see README §测量来源). */
+.ksyl {
+  display: inline-block; line-height: 1.28;
+  color: transparent;
+  -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat;
+}
+/* 融合音节降级：初声+中声笔画横接成一个连通域，矩形补丁拆不开
+   （measure-korean 报 LABEL FAIL）。这类音节整字走 .cv 融合渐变——
+   读作「辅音+元音合体」，与日语假名同款处理，不假装能拆开。
+   哪些音节融合必须实测（measure-korean 会响亮报），在数据文件里
+   用 ko_fused_syllables 显式声明。 */
+.ksyl.cv {
+  /* ⚠️ 必须用 background-image（长写）而不是 background（简写）：
+   * 简写会把 background-clip 重置回 border-box，而本规则选择器 (0,2,0)
+   * 高于 .cv/.ksyl 的 background-clip: text → 渐变画满整个盒子变成实心色块。
+   * 同理 background-clip / color 必须在这里自带，不能指望 .cv/.ksyl 兜底。 */
+  background-image: linear-gradient(135deg, var(--cons) 49.5%, var(--vowel) 50.5%);
+  background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.fallback .ksyl { color: var(--ink); }
+/* measured on Food KR @200px by `feuille poster measure-korean` (this project's own
+   subset) — 스 U+C2A4 = ᄉ+ᅳ, 시 U+C2DC = ᄉ+ᅵ; verify 0 wrong px each.
+   스: red = ㅡ bar (bottom band). 시: red = ㅣ bar (right band). */
+
+{{KO_CSS}}
+/* transliteration — same two-color coding as the scripts */
+.translit {
+  flex: none; text-align: center;
+  font-size: 24px; color: var(--sub);
+  letter-spacing: .05em;
+}
+.translit .v { color: var(--vowel); }
+.translit .c { color: var(--cons); }
+.translit .n { color: var(--mut); }
+
+/* script-specific families — embedded subset FIRST so rendering is identical
+   with or without local fonts */
+.f-sc   { font-family: "Food SC", "Noto Serif SC", serif; }
+.f-jp   { font-family: "Food JP", "Noto Sans JP", sans-serif; }
+.f-kr   { font-family: "Food KR", "Noto Sans KR", sans-serif; }
+.f-ar   { font-family: "Food Arabic", "Noto Sans Arabic", sans-serif; }
+.f-he   { font-family: "Food Hebrew", "Noto Sans Hebrew", sans-serif; }
+.f-deva { font-family: "Food Deva", "Noto Sans Devanagari", sans-serif; }
+.f-west { font-family: "Food West", "Noto Sans", sans-serif; }
+
+/* Chinese cell: one column per hanzi, zhuyin sits inside its own character's
+   column — per-character alignment, not one left/center line */
+.zi { display: inline-flex; flex-direction: column; align-items: center; margin: 0 0.03em; vertical-align: top; }
+.hz { display: block; }
+.annot {
+  display: block; margin-top: 0.14em;
+  font-size: 34px;              /* fixed: does NOT scale with the fit */
+  font-family: "Food SC", "Noto Serif SC", serif;
+  font-weight: 600; letter-spacing: 0.08em;
+  text-align: center;           /* centered inside its own column */
+  margin-left: 0.08em;
+}
+
+/* two-layer overlay for mark-scripts (harakat / nikud / matras):
+   both layers share one grid cell — identical layout origin, so the two
+   rasters land on the same subpixel grid. */
+.stack { display: inline-grid; }
+.stack .lay, .stack .top { grid-area: 1 / 1; }
+.fallback .cv { color: var(--cons); } /* bg-clip unsupported fallback */
+
+/* cover frame: the 2px ring sampled by `feuille cover check` must be the
+   platform contract colour (SPECS.bg), so each fullscreen variant wears an
+   edge frame of its own platform colour. */
+body:has(.poster.pt) .poster { border: 8px solid #FFFFFF; }
+body:has(.poster.lc) .poster { border: 8px solid #FB7299; }
+
+ruby rt { font-weight: 500; }
+
+
+/* ---------- expression series overrides ---------- */
+.title-zh { font-size: 74px; letter-spacing: .05em; }
+.title-sub { font-size: 16px; letter-spacing: .13em; }
+.subzh { margin-top: 10px; font-size: 20px; color: var(--sub); letter-spacing: .06em; }
+.grid { margin-top: 22px; }
+.cell { padding: 13px 16px 10px; }
+.rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; }
+.row { display: flex; align-items: center; gap: 9px; min-height: 0; }
+.row .num { flex: none; width: 22px; text-align: center; color: var(--gold); font-weight: 700; font-size: 15px; align-self: flex-start; margin-top: 2px; }
+.row .rtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row .frline { font-size: 12.5px; line-height: 1.2; color: var(--vowel); letter-spacing: .01em; opacity: .92; white-space: nowrap; }
+.row .phrase { white-space: nowrap; line-height: 1.26; flex: none; width: max-content; }
+.legend-fr { flex: none; margin-top: 18px; border-top: 1.5px solid var(--line); padding-top: 12px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 26px; }
+.legend-fr .li { display: flex; align-items: baseline; gap: 8px; font-size: 15.5px; color: var(--sub); }
+.legend-fr .li b { color: var(--gold); font-weight: 700; }
+.legend-fr .li span { color: var(--vowel); font-weight: 600; letter-spacing: .01em; }
+ruby rt { font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="poster">
+  <header>
+    <div>
+      <div class="title-zh f-sc">「我认为」六句式</div>
+      <div class="title-sub"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · SIX "JE … QUE" PATTERNS <span class="f-sc">第 01 集</span></div>
+      <div class="subzh f-sc">六种「我觉得」，语气从轻到重</div>
+    </div>
+  </header>
+  <div class="rule"></div>
+  <div class="grid">
+    <!-- zh-CN -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">汉语</span><small class="f-west">CHINESE</small></div><div class="f-sc natv">中文</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-sc phrase" data-fit dir="auto">我认为…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-sc phrase" data-fit dir="auto">我觉得…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-sc phrase" data-fit dir="auto">我感觉…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-sc phrase" data-fit dir="auto">我希望…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-sc phrase" data-fit dir="auto">我猜…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-sc phrase" data-fit dir="auto">我确信…</div></div></div>
+      </div>
+    </div>
+
+    <!-- en-US -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">英语</span><small class="f-west">ENGLISH</small></div><div class="f-west natv">English</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">I believe that…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">I think that…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">I find that…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">I hope that…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">I suppose that…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">I'm sure that…</div></div></div>
+      </div>
+    </div>
+
+    <!-- de-DE -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">德语</span><small class="f-west">GERMAN</small></div><div class="f-west natv">Deutsch</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">Ich glaube, dass…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">Ich denke, dass…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">Ich finde, dass…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">Ich hoffe, dass…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">Ich nehme an, dass…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">Ich bin sicher, dass…</div></div></div>
+      </div>
+    </div>
+
+    <!-- fr-FR -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">法语</span><small class="f-west">FRENCH</small></div><div class="f-west natv">Français</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">Je crois que…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">Je pense que…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">Je trouve que…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">J'espère que…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">Je suppose que…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">Je suis sûr que…</div></div></div>
+      </div>
+    </div>
+
+    <!-- es-ES -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">西班牙语</span><small class="f-west">SPANISH</small></div><div class="f-west natv">Español</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">Creo que…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">Pienso que…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">Me parece que…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">Espero que…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">Supongo que…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">Estoy seguro de que…</div></div></div>
+      </div>
+    </div>
+
+    <!-- ru-RU -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">俄语</span><small class="f-west">RUSSIAN</small></div><div class="f-west natv">Русский</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">Думаю, что…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">Я считаю, что…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">По-моему…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">Надеюсь, что…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">Полагаю, что…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">Я уверен, что…</div></div></div>
+      </div>
+    </div>
+
+    <!-- el-GR -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">希腊语</span><small class="f-west">GREEK</small></div><div class="f-west natv">Ελληνικά</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-west phrase" data-fit dir="auto">Πιστεύω ότι…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-west phrase" data-fit dir="auto">Νομίζω ότι…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-west phrase" data-fit dir="auto">Θεωρώ ότι…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-west phrase" data-fit dir="auto">Ελπίζω να…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-west phrase" data-fit dir="auto">Υποθέτω ότι…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-west phrase" data-fit dir="auto">Είμαι σίγουρος ότι…</div></div></div>
+      </div>
+    </div>
+
+    <!-- hi-IN -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">印地语</span><small class="f-west">HINDI</small></div><div class="f-deva natv">हिन्दी</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-deva phrase" data-fit dir="auto">मुझे लगता है कि…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-deva phrase" data-fit dir="auto">मैं सोचता हूँ कि…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-deva phrase" data-fit dir="auto">मुझे ऐसा लगता है कि…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-deva phrase" data-fit dir="auto">मुझे उम्मीद है कि…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-deva phrase" data-fit dir="auto">मेरा अनुमान है कि…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-deva phrase" data-fit dir="auto">मुझे यकीन है कि…</div></div></div>
+      </div>
+    </div>
+
+    <!-- ar-SA -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">阿拉伯语</span><small class="f-west">ARABIC</small></div><div class="f-ar natv">العربية</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-ar phrase" data-fit dir="auto">أعتقد أن…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-ar phrase" data-fit dir="auto">أظن أن…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-ar phrase" data-fit dir="auto">أجد أن…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-ar phrase" data-fit dir="auto">آمل أن…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-ar phrase" data-fit dir="auto">أفترض أن…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-ar phrase" data-fit dir="auto">أنا متأكد من أن…</div></div></div>
+      </div>
+    </div>
+
+    <!-- he-IL -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">希伯来语</span><small class="f-west">HEBREW</small></div><div class="f-he natv">עברית</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-he phrase" data-fit dir="auto">אני חושב ש…</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-he phrase" data-fit dir="auto">אני סבור ש…</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-he phrase" data-fit dir="auto">אני מוצא ש…</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-he phrase" data-fit dir="auto">אני מקווה ש…</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-he phrase" data-fit dir="auto">אני מניח ש…</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-he phrase" data-fit dir="auto">אני בטוח ש…</div></div></div>
+      </div>
+    </div>
+
+    <!-- ja-JP -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">日语</span><small class="f-west">JAPANESE</small></div><div class="f-jp natv">日本語</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-jp phrase" data-fit dir="auto">…だと思う</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-jp phrase" data-fit dir="auto">…と考えている</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-jp phrase" data-fit dir="auto">…と感じる</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-jp phrase" data-fit dir="auto">…だといいな</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-jp phrase" data-fit dir="auto">…と推測する</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-jp phrase" data-fit dir="auto">…と確信している</div></div></div>
+      </div>
+    </div>
+
+    <!-- ko-KR -->
+    <div class="cell">
+      <div class="cellhead"><div class="lang"><span class="f-sc">韩语</span><small class="f-west">KOREAN</small></div><div class="f-kr natv">한국어</div></div>
+      <div class="rows">
+        <div class="row"><span class="f-sc num">①</span><div class="rtext"><div class="f-west frline">Je crois que…</div><div class="f-kr phrase" data-fit dir="auto">…라고 생각해요</div></div></div>
+        <div class="row"><span class="f-sc num">②</span><div class="rtext"><div class="f-west frline">Je pense que…</div><div class="f-kr phrase" data-fit dir="auto">…라고 여겨요</div></div></div>
+        <div class="row"><span class="f-sc num">③</span><div class="rtext"><div class="f-west frline">Je trouve que…</div><div class="f-kr phrase" data-fit dir="auto">…라고 느껴요</div></div></div>
+        <div class="row"><span class="f-sc num">④</span><div class="rtext"><div class="f-west frline">J'espère que…</div><div class="f-kr phrase" data-fit dir="auto">…면 좋겠어요</div></div></div>
+        <div class="row"><span class="f-sc num">⑤</span><div class="rtext"><div class="f-west frline">Je suppose que…</div><div class="f-kr phrase" data-fit dir="auto">…라고 짐작해요</div></div></div>
+        <div class="row"><span class="f-sc num">⑥</span><div class="rtext"><div class="f-west frline">Je suis sûr(e) que…</div><div class="f-kr phrase" data-fit dir="auto">…라고 확신해요</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// per-cell auto-fit (expression series): 一格 6 行短语，统一字号 = 6 行都装得下的最大字号。
+// ⚠️ 首行注释「per-cell auto-fit」是 make-covers 的注入锚点，本系列自包含封面不走它，
+// 但保留这行，免得以后换回 make-covers 时静默失效。
+// 约束两条：① 每行宽 ≤ 格宽减序号列；② 6 行总高 ≤ 词区高（.rows 的 scrollHeight
+// 不超 clientHeight）——只约束单行宽会让 6 行在矮格里互相叠字。
+function fitCell(cell) {
+  const rows = [...cell.querySelectorAll('.phrase[data-fit]')];
+  if (!rows.length) return;
+  const rowsBox = cell.querySelector('.rows');
+  const cellRect = cell.getBoundingClientRect();
+  const availW = cellRect.width - 58;
+
+  // ⚠️ 量墨迹用 Range，不用元素盒：.phrase 是 flex 子项（min-width:0），盒子会被
+  // 容器夹到「可用宽」，getBoundingClientRect 永远「刚好装得下」——长句于是
+  // 一路放大到被 .cell 的 overflow:hidden 裁掉（ep01 首版实测：德语/西语/希腊语/
+  // 印地语四行右边缘被切）。Range 量的是字形盒，不受父级夹取影响。
+  const inkW = (el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().width;
+  };
+  // 同一格内 6 行同字号（one-page-poster §Conventions：格内各项同字号），
+  // 取「6 行都装得下」的最大值；上下两约束：每行宽 ≤ 可用宽，6 行总高 ≤ 词区高。
+  const fits = (fs) => {
+    rows.forEach(r => r.style.fontSize = fs + 'px');
+    if (rowsBox.scrollHeight > rowsBox.clientHeight + 1) return false;
+    return rows.every(r => inkW(r) <= availW);
+  };
+  let lo = 8, hi = 92;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid; else hi = mid;
+  }
+  fits(lo);
+}
+function fitAll() {
+  document.querySelectorAll('.cell').forEach(fitCell);
+  document.querySelectorAll('.coverfr .li span').forEach(el => {
+    const box = el.closest('.coverfr');
+    if (!box) return;
+    const availW = box.getBoundingClientRect().width - 60;
+    let lo = 12, hi = 90;
+    while (hi - lo > 0.5) {
+      const mid = (lo + hi) / 2;
+      el.style.fontSize = mid + 'px';
+      if (el.getBoundingClientRect().width <= availW) lo = mid; else hi = mid;
+    }
+    el.style.fontSize = lo + 'px';
+  });
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(fitAll);
+} else {
+  window.addEventListener('load', fitAll);
+}
+
+// ?verify=1 → dump diagnostics as JSON into the <title>
+if (/verify=1/.test(location.search + location.hash)) {
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve())
+    .then(() => setTimeout(() => {
+      const diag = [];
+      document.querySelectorAll('.cell').forEach(cell => {
+        const rows = [...cell.querySelectorAll('.row .phrase')].map(w => {
+          const r = w.getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+        });
+        const cr = cell.getBoundingClientRect();
+        const rowsBox = cell.querySelector('.rows');
+        diag.push({
+          lang: cell.querySelector('.lang').firstChild.textContent.trim(),
+          fs: parseFloat(cell.querySelector('.row .phrase').style.fontSize) || null,
+          overflowX: rows.some(r => r[0] < cr.left - 0.5 || r[0] + r[2] > cr.right + 0.5),
+          overflowY: rowsBox.scrollHeight > rowsBox.clientHeight + 1,
+          rows
+        });
+      });
+      const fonts = [...document.fonts].map(f => f.family + ':' + f.status).join(',');
+      document.title = 'DIAG ' + JSON.stringify({ fonts: fonts, cells: diag });
+      const pre = document.createElement('pre'); pre.id = 'diag';
+      pre.textContent = document.title; document.body.appendChild(pre);
+    }, 300));
+}
+window.addEventListener('load', fitAll);
+</script>
+
+</body>
+</html>

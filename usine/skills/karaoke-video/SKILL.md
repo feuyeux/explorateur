@@ -61,6 +61,7 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
 - 实拍母版压字幕 → `multilingual-video-poetry`
 - **生成 BGM 床 / 定床位** → `bgm-bed`
 - **音乐欣赏 / 听辨教学**（真实录音是内容本体、乐谱-录音对齐出时间轴）→ `music-annotate-video`
+- **短语句式系列**（多集同构：一句话 × 12 语种对照 + 封面 + 发布词）→ `phrase-series`（本 skill 是它的底座）
 - 写发布词 → `publish-copy`
 - 真的点发布 → `multilingual-video-publishing`
 

@@ -128,6 +128,20 @@ Lyria 免费层额度会耗尽，而**额度耗尽的表现是「静默成功」
 `gain_basis` 字段与 Lyria 那条完全一致），所以 `feuille bgm gen` 复用它时
 **不分提供方**。用法：Lyria 不可用（无 key / 额度耗尽 / 网络不通）时直接走这条。
 
+**可跑的实现在 `usine/tools/expressions/make_bed.mjs`**（2026-12-02 补的：在此之前
+本 skill 写着这条线「整链实测过」，但仓库里没有任何实现——文档与代码脱节，照文档
+跑的人会卡在「哪条命令出床」上）。出床 + 判据两步：
+
+```bash
+node tools/expressions/make_bed.mjs --out bgm_raw.wav --duration <成片秒数 + 5> --bpm 66
+feuille bgm gen --out bgm_raw.wav --recheck --narration-rms-db <实测旁白 RMS> --target-under-db 22
+```
+
+`--recheck` 是**判据的唯一口径**（频段 / 床长 / gain 都从 @feuille/bgm 的同一份实现
+算出），`make_bed.mjs` 只负责「造一段符合 §音色口径的音频 + 写边车」，不自带第二套
+判定。⚠️ `feuille bgm gen` 的 `--target-under-db` 默认值是 16，本仓口径是 **22**——
+不显式给就会把床定得高 6 dB。
+
 ### 合成床的音色口径（这一路的要点，Lyria 那条不适用）
 
 **刺耳的根因是合成方式，不是音量。** 旋律的奇次谐波若用**裸锯齿波**

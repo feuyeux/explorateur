@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>「我认为」六句式 · Video Scenes</title>
+<style>
+/*__FONTS__*/
+:root {
+  --paper: #f7f2e6;
+  --ink:   #2c2620;
+  --line:  #d9cdb7;
+  --vowel: #c9403a;
+  --cons:  #2f5d9e;
+  --mut:   #a2967f;
+  --sub:   #8a7e6c;
+  --gold:  #b8860b;   /* title accent — ONLY the brand hanzi */
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { background: #e8e2d4; width: 1920px; height: 1080px; overflow: hidden; }
+
+/* ---------- karaoke token states (deterministic, set by JS) ---------- */
+/* D4: 没唱到的词也要看得见 —— 0.18 → 0.45（本文件 0.45 是下限，只能更亮） */
+.tok { border-radius: 0.14em; }
+.tok.dim   { opacity: 0.45; }
+.tok.sung  { opacity: 1; }
+.tok.cur   { opacity: 1; }
+/* D5: 当前 token 的高亮只能是页脚图例承诺的三色（元音红/辅音蓝/声调金），
+   按 token 的字母种类挑：.kv = 含元音 → #c9403a，.kc = 只有辅音 → #2f5d9e，
+   .kt = 声调/不发音/汉字/假名 → #b8860b。底色用同色低透明度，字仍读得清。 */
+.tok.cur.kv { background: rgba(201, 64, 58, 0.18); }
+.tok.cur.kc { background: rgba(47, 93, 158, 0.18); }
+.tok.cur.kt { background: rgba(184, 134, 11, 0.18); }
+
+/* ---------- scene chrome ---------- */
+.scene {
+  width: 1920px; height: 1080px; background: var(--paper); color: var(--ink);
+  font-family: "Food West", "Noto Sans", sans-serif;
+  display: none; flex-direction: column; padding: 52px 90px 44px; position: relative;
+}
+.scene.on { display: flex; }
+.brand { font-size: 21px; letter-spacing: 0.14em; color: var(--sub); font-weight: 600; }
+.brand b { color: var(--ink); }
+.brand .gold { color: var(--gold); font-weight: 600; }
+.pageno { position: absolute; top: 52px; right: 90px; font-size: 21px; color: var(--mut); letter-spacing: 0.2em; }
+.headrule { border-bottom: 2.5px solid var(--ink); margin-top: 18px; }
+
+.langline { margin-top: 40px; display: flex; align-items: baseline; gap: 22px; }
+.langlabel { font-size: 40px; font-weight: 600; letter-spacing: 0.05em; }
+.langlabel small { font-size: 22px; color: var(--mut); letter-spacing: 0.16em; margin-left: 12px; font-weight: 500; }
+.natv { font-size: 30px; color: var(--mut); }
+.tag {
+  font-family: "Food SC", "Noto Serif SC", serif;
+  font-size: 24px; color: var(--sub);
+  border: 1px solid var(--line); border-radius: 14px;
+  padding: 2px 15px; letter-spacing: .06em;
+}
+
+/* D2: 词形是**自己一个元素**，字号由 video_script.js 按舞台框拟合；
+   line-height 压到 1.08 让墨迹尽量填满框（框高 ≈ 墨迹高的 1.3 倍）。 */
+.hero {
+  display: block; text-align: center; line-height: 1.08;
+  width: max-content;
+  margin: 0 auto; white-space: nowrap; color: var(--ink);
+}
+
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px 0; }
+.sentence { display: block; text-align: center; font-size: 40px; line-height: 1.5; color: var(--ink); }
+
+/* ---------- the big word (CSS lifted from the poster) ---------- */
+.word { line-height: 1.08; }
+.v { color: var(--vowel); }
+.c { color: var(--cons); }
+.n { color: var(--mut); }
+.cv {
+  background: linear-gradient(135deg, var(--cons) 49.5%, var(--vowel) 50.5%);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.t { color: transparent; }
+
+/* Korean: in-glyph patches measured on this project's own subset
+   (`feuille poster measure-korean 스 시` → verify 0 wrong px each).
+   ⚠️ line-height 必须留 1.28：补丁的百分比定位是量在「advance × 1.28 行高」的
+   盒子上的，行高一改，盒子高度变、墨迹在盒里的相对位置就变，补丁错位。
+   主角词被拟合到别的字号没关系（百分比随字号缩放），行高变了才出事。 */
+.ksyl {
+  display: inline-block; line-height: 1.28;
+  color: transparent;
+  -webkit-background-clip: text; background-clip: text;
+  background-repeat: no-repeat;
+}
+
+/* (占位已上移，单处替换) */
+
+/* per-character columns (Chinese below / Japanese above);
+   annotation sizes ride on em so they scale with the fitted word.
+   D-note: .annot 不再左偏（margin-left 0.08em → 0），注音列与字心对齐。 */
+.zi { display: inline-flex; flex-direction: column; align-items: center; margin: 0 0.03em; vertical-align: top; }
+.hz { display: block; }
+.annot {
+  display: block; margin-top: 0.12em;
+  font-size: 0.30em;
+  font-family: "Food SC", "Noto Serif SC", serif;
+  font-weight: 600; letter-spacing: 0;
+  text-align: center; margin-left: 0; margin-right: 0;
+}
+rt { display: block; text-align: center; font-size: 0.30em; letter-spacing: 0.08em; color: var(--sub); }
+rt .annot { margin-top: 0; letter-spacing: 0; font-size: 1em; display: inline; }
+.wjp .zi { vertical-align: bottom; }
+
+/* script families */
+.f-sc   { font-family: "Food SC", "Noto Serif SC", serif; }
+.f-jp   { font-family: "Food JP", "Noto Sans JP", sans-serif; }
+.f-kr   { font-family: "Food KR", "Noto Sans KR", sans-serif; }
+.f-ar   { font-family: "Food Arabic", "Noto Sans Arabic", sans-serif; }
+.f-he   { font-family: "Food Hebrew", "Noto Sans Hebrew", sans-serif; }
+.f-deva { font-family: "Food Deva", "Noto Sans Devanagari", sans-serif; }
+
+/* two-layer overlay for mark-scripts (harakat / nikud / matras) */
+.stack { display: inline-grid; }
+.stack .lay, .stack .top { grid-area: 1 / 1; }
+
+/* ---------- persona badge ---------- */
+.badge {
+  margin-top: 8px; display: flex; align-items: center; justify-content: center;
+  gap: 16px; font-size: 27px;
+}
+.badge .pdot { width: 17px; height: 17px; border-radius: 50%; background: var(--vowel); flex: none; }
+.badge .pname { font-weight: 600; }
+.badge .platin { color: var(--sub); letter-spacing: 0.04em; }
+.badge .pvoice { color: var(--mut); font-size: 21px; }
+
+/* ---------- translit ---------- */
+.translit {
+  margin-top: 22px; text-align: center;
+  font-size: 44px; color: var(--sub);
+  letter-spacing: 0.05em;
+}
+.translit .v { color: var(--vowel); }
+.translit .c { color: var(--cons); }
+.translit .n { color: var(--mut); }
+
+.footrule { border-bottom: 1.5px solid var(--line); margin-top: 26px; }
+.footer { margin-top: 14px; display: flex; justify-content: space-between; font-size: 18px; color: var(--mut); letter-spacing: 0.14em; }
+
+/* ---------- portrait variant (?fmt=v): 1080x1920 ---------- */
+/* D3: 上下不许空掉一大块（最大空白水平带 ≤ 15% 帧高 = 288px）。
+   做法：整栏 space-between 均摊剩余空间 + 去掉大边距（130px 的语言行上边距、
+   44/40/30px 的块间边距都不再堆在上下），舞台不再是独占的弹性大块。 */
+html.vert, body.vert { width: 1080px; height: 1920px; }
+body.vert .scene { width: 1080px; height: 1920px; padding: 66px 60px 60px; justify-content: space-between; }
+body.vert .brand { font-size: 26px; }
+body.vert .pageno { top: 66px; right: 60px; font-size: 26px; }
+body.vert .headrule { margin-top: 16px; }
+body.vert .langline { margin-top: 0; flex-direction: column; gap: 10px; align-items: flex-start; }
+body.vert .langlabel { font-size: 54px; }
+body.vert .langlabel small { font-size: 28px; }
+body.vert .natv { font-size: 34px; }
+body.vert .tag { font-size: 28px; }
+body.vert .hero { margin: 0 auto; }
+body.vert .stage { flex: 0 0 auto; padding: 0; }
+body.vert .sentence { font-size: 46px; line-height: 1.5; }
+body.vert .badge { margin-top: 0; font-size: 32px; gap: 18px; flex-wrap: wrap; }
+body.vert .badge .pvoice { font-size: 24px; }
+body.vert .translit { font-size: 52px; margin-top: 0; }
+body.vert .footrule { margin-top: 0; }
+body.vert .footer { font-size: 20px; margin-top: 0; }
+
+
+/* ---------- expression series overrides ----------
+   一行 = 一句：法语原句（红、小）+ 本语种说法（墨、大）。当前行整行提亮 + 竖条，
+   未唱行 dim 0.45（版式门下限），已唱行 1.0。 */
+.scene { padding: 40px 76px 32px; }
+.langline { margin-top: 26px; }
+.rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 10px; }
+/* 行必须**等高**（flex:1 1 0）：否则行高＝内容高，fit 脚本算出的可用高只有个位数，
+   本语种说法会被压到最小字号（ep01 首帧实测：整幕只剩法语原句可读）。 */
+.row { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 26px; padding: 4px 14px 4px 18px; border-radius: 18px; position: relative; overflow: hidden; }
+.row .num { flex: none; width: 46px; text-align: center; color: var(--gold); font-weight: 700; font-size: 34px; }
+.row .rtext { flex: 1; min-width: 0; display: flex; align-items: center; gap: 30px; }
+/* 横版：法语原句在左成一列（定宽右对齐），本语种说法在右占满剩余宽度——
+   短句也能用满行高，画面右半边不再是空白（首版是上下堆叠，横向空一大片）。 */
+.row .fr { flex: none; width: 400px; text-align: right; }
+.row .fr { font-size: 26px; color: var(--vowel); letter-spacing: .02em; font-weight: 600; opacity: .92; }
+.row .loc { white-space: nowrap; line-height: 1.18; color: var(--ink); flex: none; width: max-content; }
+.row .loc .tok { transition: none; }
+.row.cur { background: rgba(201, 64, 58, 0.07); }
+.row.cur::before { content: ""; position: absolute; left: 4px; top: 14%; bottom: 14%; width: 6px; border-radius: 3px; background: var(--vowel); }
+.row.dim .loc { opacity: .45; }
+.row.dim .fr { opacity: .38; }
+.row.cur .loc { opacity: 1; }
+.row.sung .loc { opacity: 1; }
+.tok.dim { opacity: .45; }
+.tok.sung { opacity: 1; }
+.tok.cur { opacity: 1; background: rgba(201, 64, 58, 0.16); }
+.footrule { border-top: 2px solid var(--ink); margin-top: 10px; }
+.footer { display: flex; justify-content: space-between; margin-top: 12px; font-size: 18px; color: var(--mut); letter-spacing: .10em; }
+.footer .v { color: var(--vowel); }
+.footer .g { color: var(--gold); }
+/* 竖版：法语原句压到一行、位置在上，说法放大在下；行距收紧 */
+body.vert .scene { padding: 44px 54px 40px; }
+body.vert .rows { gap: 6px; }
+body.vert .row { gap: 16px; padding: 6px 10px; }
+body.vert .rtext { flex-direction: column; align-items: flex-start; gap: 2px; justify-content: center; }
+body.vert .row .fr { width: auto; text-align: left; }
+body.vert .row .num { width: 38px; font-size: 30px; }
+body.vert .row .fr { font-size: 26px; }
+body.vert .langline { margin-top: 18px; }
+/* 竖版 1080 宽装不下「英文大题 + 页码」：页码挪到页脚右侧，题头缩到 15px */
+body.vert .brand { font-size: 15px; letter-spacing: .10em; padding-right: 6px; }
+body.vert .pageno { top: auto; bottom: 40px; right: 54px; font-size: 15px; }
+body.vert .headrule { margin-top: 12px; }
+/* 竖版页脚：页码在右下，与「配音 · EDGE TTS NEURAL」撞车——竖版隐藏右标签 */
+body.vert .footer span:last-child { display: none; }
+</style>
+</head>
+<body>
+
+<!-- 1 zh-CN -->
+<section class="scene" id="sc-zh-CN" data-lang="zh-CN">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">01 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">汉语<small class="f-west">CHINESE</small></span><span class="f-sc natv">中文</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">认</span><span class="tok">为</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">觉</span><span class="tok">得</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">感</span><span class="tok">觉</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">希</span><span class="tok">望</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">猜</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-sc loc" dir="auto"><span class="tok">我</span><span class="tok">确</span><span class="tok">信</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 2 en-US -->
+<section class="scene" id="sc-en-US" data-lang="en-US">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">02 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">英语<small class="f-west">ENGLISH</small></span><span class="f-west natv">English</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I</span> <span class="tok">believe</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I</span> <span class="tok">think</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I</span> <span class="tok">find</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I</span> <span class="tok">hope</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I</span> <span class="tok">suppose</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">I'm</span> <span class="tok">sure</span> <span class="tok">that</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 3 de-DE -->
+<section class="scene" id="sc-de-DE" data-lang="de-DE">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">03 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">德语<small class="f-west">GERMAN</small></span><span class="f-west natv">Deutsch</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">glaube</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">denke</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">finde</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">hoffe</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">nehme</span> <span class="tok">an</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ich</span> <span class="tok">bin</span> <span class="tok">sicher</span>, <span class="tok">dass</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 4 fr-FR -->
+<section class="scene" id="sc-fr-FR" data-lang="fr-FR">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">04 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">法语<small class="f-west">FRENCH</small></span><span class="f-west natv">Français</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Je</span> <span class="tok">crois</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Je</span> <span class="tok">pense</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Je</span> <span class="tok">trouve</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">J'espère</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Je</span> <span class="tok">suppose</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Je</span> <span class="tok">suis</span> <span class="tok">sûr</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 5 es-ES -->
+<section class="scene" id="sc-es-ES" data-lang="es-ES">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">05 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">西班牙语<small class="f-west">SPANISH</small></span><span class="f-west natv">Español</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Creo</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Pienso</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Me</span> <span class="tok">parece</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Espero</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Supongo</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Estoy</span> <span class="tok">seguro</span> <span class="tok">de</span> <span class="tok">que</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 6 ru-RU -->
+<section class="scene" id="sc-ru-RU" data-lang="ru-RU">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">06 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">俄语<small class="f-west">RUSSIAN</small></span><span class="f-west natv">Русский</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Думаю</span>, <span class="tok">что</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Я</span> <span class="tok">считаю</span>, <span class="tok">что</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">По-моему</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Надеюсь</span>, <span class="tok">что</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Полагаю</span>, <span class="tok">что</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Я</span> <span class="tok">уверен</span>, <span class="tok">что</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 7 el-GR -->
+<section class="scene" id="sc-el-GR" data-lang="el-GR">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">07 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">希腊语<small class="f-west">GREEK</small></span><span class="f-west natv">Ελληνικά</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Πιστεύω</span> <span class="tok">ότι</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Νομίζω</span> <span class="tok">ότι</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Θεωρώ</span> <span class="tok">ότι</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Ελπίζω</span> <span class="tok">να</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Υποθέτω</span> <span class="tok">ότι</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-west loc" dir="auto"><span class="tok">Είμαι</span> <span class="tok">σίγουρος</span> <span class="tok">ότι</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 8 hi-IN -->
+<section class="scene" id="sc-hi-IN" data-lang="hi-IN">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">08 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">印地语<small class="f-west">HINDI</small></span><span class="f-deva natv">हिन्दी</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मुझे</span> <span class="tok">लगता</span> <span class="tok">है</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मैं</span> <span class="tok">सोचता</span> <span class="tok">हूँ</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मुझे</span> <span class="tok">ऐसा</span> <span class="tok">लगता</span> <span class="tok">है</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मुझे</span> <span class="tok">उम्मीद</span> <span class="tok">है</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मेरा</span> <span class="tok">अनुमान</span> <span class="tok">है</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-deva loc" dir="auto"><span class="tok">मुझे</span> <span class="tok">यकीन</span> <span class="tok">है</span> <span class="tok">कि</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 9 ar-SA -->
+<section class="scene" id="sc-ar-SA" data-lang="ar-SA">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">09 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">阿拉伯语<small class="f-west">ARABIC</small></span><span class="f-ar natv">العربية</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">أعتقد</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">أظن</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">أجد</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">آمل</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">أفترض</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-ar loc" dir="rtl"><span class="tok">أنا</span> <span class="tok">متأكد</span> <span class="tok">من</span> <span class="tok">أن</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 10 he-IL -->
+<section class="scene" id="sc-he-IL" data-lang="he-IL">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">10 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">希伯来语<small class="f-west">HEBREW</small></span><span class="f-he natv">עברית</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">חושב</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">סבור</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">מוצא</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">מקווה</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">מניח</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-he loc" dir="rtl"><span class="tok">אני</span> <span class="tok">בטוח</span> <span class="tok">ש</span>…</div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 11 ja-JP -->
+<section class="scene" id="sc-ja-JP" data-lang="ja-JP">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">11 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">日语<small class="f-west">JAPANESE</small></span><span class="f-jp natv">日本語</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">だ</span><span class="tok">と</span><span class="tok">思</span><span class="tok">う</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">と</span><span class="tok">考</span><span class="tok">え</span><span class="tok">て</span><span class="tok">い</span><span class="tok">る</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">と</span><span class="tok">感</span><span class="tok">じ</span><span class="tok">る</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">だ</span><span class="tok">と</span><span class="tok">い</span><span class="tok">い</span><span class="tok">な</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">と</span><span class="tok">推</span><span class="tok">測</span><span class="tok">す</span><span class="tok">る</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-jp loc" dir="auto">…<span class="tok">と</span><span class="tok">確</span><span class="tok">信</span><span class="tok">し</span><span class="tok">て</span><span class="tok">い</span><span class="tok">る</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<!-- 12 ko-KR -->
+<section class="scene" id="sc-ko-KR" data-lang="ko-KR">
+  <div class="f-west brand"><b>FRENCH PATTERNS IN TWELVE LANGUAGES</b> · <span class="f-sc gold">「我认为」六句式</span></div>
+  <div class="f-west pageno">12 / 12</div>
+  <div class="headrule"></div>
+  <div class="langline"><span class="f-sc langlabel">韩语<small class="f-west">KOREAN</small></span><span class="f-kr natv">한국어</span></div>
+  <div class="rows">
+    <div class="row" data-row="0">
+      <div class="num">①</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je crois que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">라고</span> <span class="tok">생각해요</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="1">
+      <div class="num">②</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je pense que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">라고</span> <span class="tok">여겨요</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="2">
+      <div class="num">③</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je trouve que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">라고</span> <span class="tok">느껴요</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="3">
+      <div class="num">④</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">J'espère que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">면</span> <span class="tok">좋겠어요</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="4">
+      <div class="num">⑤</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suppose que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">라고</span> <span class="tok">짐작해요</span></div>
+      </div>
+    </div>
+    <div class="row" data-row="5">
+      <div class="num">⑥</div>
+      <div class="rtext">
+        <div class="fr f-west" dir="auto">Je suis sûr(e) que…</div>
+        <div class="f-kr loc" dir="auto">…<span class="tok">라고</span> <span class="tok">확신해요</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="footrule"></div>
+  <div class="footer"><span class="f-sc"><span class="v">■</span> 法语原句 · <span class="g">■</span> 序号 · 深色 = 本语种说法</span><span class="f-sc">配音 · EDGE TTS NEURAL</span></div>
+</section>
+
+<script>
+// ?lang=zh-CN&state=-1|0..K-1|K   -1 = pre-roll（全暗）, K = done（全亮）
+// 表达式系列：一语言一幕，幕内 6 行（法语原句 + 本语种说法）；token 是所有行里
+// 的 .tok 按 DOM 顺序铺开，state = 念到第几个 token。行级同步：当前 token 所在行
+// 提亮（.cur + 竖条），其前的行 .sung，其后的行 .dim（不低于 0.45）。
+const q = new URLSearchParams(location.search);
+const lang = q.get("lang");
+const state = parseInt(q.get("state") ?? "-1", 10);
+const vert = q.get("fmt") === "v";
+if (vert) { document.body.classList.add("vert"); document.documentElement.classList.add("vert"); }
+
+function layout() {
+  for (const sc of document.querySelectorAll(".scene")) {
+    if (sc.dataset.lang !== lang) continue;
+    sc.classList.add("on");
+
+    // 每行说法拟合到自己的行框（同一行一个字号；行高足够时能到很大）
+    sc.querySelectorAll(".row").forEach((row) => {
+      const loc = row.querySelector(".loc");
+      const fr = row.querySelector(".fr");
+      if (!loc) return;
+      const rtext = row.querySelector(".rtext");
+      const availW = rtext.clientWidth - 2;
+      const availH = row.clientHeight - (fr ? fr.getBoundingClientRect().height : 0) - 20;
+      // 墨迹宽用 Range 量（同 poster_fit.js 的教训：flex 子项的盒子会被夹到可用宽，
+      // 拿盒子宽度做判据等于恒真，长句会一路放大到出画）。
+      const inkW = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); return rg.getBoundingClientRect().width; };
+      let lo = 12, hi = 150;
+      for (let i = 0; i < 26; i++) {
+        const mid = (lo + hi) / 2;
+        loc.style.fontSize = mid + "px";
+        const rr = loc.getBoundingClientRect();
+        if (inkW(loc) <= availW && rr.height <= availH) lo = mid; else hi = mid;
+      }
+      loc.style.fontSize = lo + "px";
+    });
+
+    const toks = [...sc.querySelectorAll(".tok")];
+    const curTok = state >= 0 && state < toks.length ? toks[state] : null;
+
+    toks.forEach((t, i) => {
+      t.classList.remove("dim", "sung", "cur");
+      if (state < 0) t.classList.add("dim");
+      else if (state >= toks.length) t.classList.add("sung");
+      else if (i < state) t.classList.add("sung");
+      else if (i === state) t.classList.add("cur");
+      else t.classList.add("dim");
+    });
+
+    const curRow = curTok ? Number(curTok.closest(".row").dataset.row) : -1;
+    sc.querySelectorAll(".row").forEach((row) => {
+      const j = Number(row.dataset.row);
+      row.classList.remove("cur", "sung", "dim");
+      if (state < 0) row.classList.add("dim");
+      else if (state >= toks.length) row.classList.add("sung");
+      else if (j < curRow) row.classList.add("sung");
+      else if (j === curRow) row.classList.add("cur");
+      else row.classList.add("dim");
+    });
+  }
+}
+// ?diag=1 → 把每行的实测几何写进 <title>（拟合出问题时先看这个，别靠肉眼猜）
+function diag() {
+  const sc = [...document.querySelectorAll(".scene")].find((s) => s.dataset.lang === lang);
+  if (!sc) return;
+  const info = [...sc.querySelectorAll(".row")].map((row) => {
+    const loc = row.querySelector(".loc");
+    const fr = row.querySelector(".fr");
+    const rr = loc.getBoundingClientRect();
+    return {
+      t: loc.textContent.trim().slice(0, 10),
+      fs: Math.round((parseFloat(loc.style.fontSize) || 0) * 10) / 10,
+      rowH: Math.round(row.clientHeight),
+      locH: Math.round(rr.height),
+      locW: Math.round(rr.width),
+      frH: fr ? Math.round(fr.getBoundingClientRect().height) : 0,
+      rtextW: Math.round(row.querySelector(".rtext").clientWidth),
+    };
+  });
+  document.title = "DIAG " + JSON.stringify(info);
+}
+if (q.get("diag")) setTimeout(diag, 1500);
+// ⚠️ 必须在**字体加载完成之后**再拟合：字体未就绪时行高是按回退字体算的，
+// 拟出来的字号会偏大，真实字形落下来就压到下一行（ep01 实测：整幕 6 行互相叠字）。
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(layout, 0));
+window.addEventListener('load', layout);
+layout();
+// ⚠️ 再排几次：headless 的截图时机早于 fonts.ready 时，第一次拟合用的是回退字体
+// 的度量（字号偏大、行会被压穿）。截图器只看「虚拟时间预算到点」这一刻的 DOM，
+// 所以必须在几个明确的时间点把版面重排一遍（幂等，多次调用无副作用）。
+setTimeout(layout, 120);
+setTimeout(layout, 600);
+setTimeout(layout, 1500);
+</script>
+
+</body>
+</html>
