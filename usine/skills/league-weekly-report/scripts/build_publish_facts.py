@@ -7,7 +7,7 @@
 
 **表里的数从哪来**（每一项都有出处，不许手填）：
 
-- 本周比赛（`resolve_week.py` 的产出）：比分、日期、赛事名、轮次、场次；
+- 最近一场 + 近期赛果（`resolve_week.py` 的产出）：比分、日期、赛事名、轮次、场次；
 - 联赛积分榜（`standings.py` 的产出）：名次、积分、场次、胜平负、进失球；
 - 周报版面数据模型（`build_report.py` 的产出）：页数、周区间、每队的主色。
 
@@ -68,7 +68,7 @@ def build_facts(week: dict, standings: dict, report: dict,
     """事实表：键 → 可核对的数。"""
     facts: dict[str, object] = {}
 
-    # --- 本周比赛 ---
+    # --- 最近一场 + 日期 / 轮次 ---
     for key, wt in (week.get("teams") or {}).items():
         sel = wt.get("selection") or {}
         if not sel:
@@ -109,16 +109,21 @@ def build_facts(week: dict, standings: dict, report: dict,
             break
 
     # --- 版面级 ---
+    # 口径是「截至基准日的最近一场」，所以进事实表的是**基准日**，不是周起止。
     facts["page_count"] = report.get("page_count")
-    wk = report.get("week") or {}
-    m = DATE_RE.search(str(wk.get("start") or ""))
+    win = report.get("window") or {}
+    m = DATE_RE.search(str(win.get("asof") or ""))
     if m:
-        facts["week_start_month"] = int(m.group(2))
-        facts["week_start_day"] = int(m.group(3))
-    m = DATE_RE.search(str(wk.get("end") or ""))
-    if m:
-        facts["week_end_month"] = int(m.group(2))
-        facts["week_end_day"] = int(m.group(3))
+        facts["asof_year"] = int(m.group(1))
+        facts["asof_month"] = int(m.group(2))
+        facts["asof_day"] = int(m.group(3))
+    # 每队「近期赛果」列了几场——发布词写「近 3 场」时的出处
+    for page in report.get("pages") or []:
+        if page.get("kind") != "team":
+            continue
+        n = len(page.get("recent_matches") or [])
+        if n:
+            facts[f"{page.get('team')}_recent_count"] = n
 
     # 去掉 None（量不到 ≠ 达标：没有就是没有，不许留 null 冒充）
     facts = {k: v for k, v in facts.items() if v is not None}
@@ -162,7 +167,11 @@ def selftest() -> int:
     standings = {"leagues": {"seriea": {"source_kind": "official", "degraded": False,
         "rows": [{"pos": 4, "team": "Milan", "pl": 13, "pts": 30,
                    "w": 9, "d": 3, "l": 1, "gf": 29, "ga": 14, "gd": 15}]}}}
-    report = {"page_count": 6, "week": {"start": "2026-11-23", "end": "2026-11-29"},
+    report = {"page_count": 6,
+              "window": {"asof": "2026-12-05", "start": "2026-08-07",
+                         "end": "2026-12-19"},
+              "pages": [{"kind": "team", "team": "milan",
+                         "recent_matches": [{}, {}, {}]}],
               "sources": []}
 
     out = build_facts(week, standings, report, teams)
@@ -174,12 +183,14 @@ def selftest() -> int:
     check("名次进表", f.get("milan_league_pos") == 4)
     check("积分进表", f.get("milan_league_pts") == 30)
     check("页数进表", f.get("page_count") == 6)
-    check("周区间进表", f.get("week_start_month") == 11 and f.get("week_start_day") == 23)
+    check("基准日进表", f.get("asof_year") == 2026 and f.get("asof_month") == 12
+          and f.get("asof_day") == 5)
+    check("近期赛果场次进表", f.get("milan_recent_count") == 3)
     check("表里没有 null", all(v is not None for v in f.values()))
     check("表里只有数字", all(isinstance(v, int) for v in f.values()),
           str([k for k, v in f.items() if not isinstance(v, int)]))
 
-    # --- 反例 1：本周无已完赛 → 不产比赛数 ---
+    # --- 反例 1：近期无已完赛 → 不产比赛数 ---
     out2 = build_facts({"teams": {"milan": {"selection": None}}}, standings, report, teams)
     check("无已完赛 → 不产比分",
           "milan_score_home" not in out2["facts"], str(out2["facts"]))

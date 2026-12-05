@@ -374,7 +374,7 @@
       "club_site_fallback": {
         "field": "teams.json 的 club_site.fixtures_url（模板占位 {lang} / {period}）+ club_site.parser",
         "pattern": "AC米兰：club_site.fixtures_url = https://www.acmilan.com/en/season/active/schedule/all，parser = next_games_block（客户端渲染，需要 firecrawl 渲染后才读得到「Next Games」块）。",
-        "note": "俱乐部官网赛程页是当前**可用兜底**：它只列未赛场次——能回答「本周有没有比赛」，答不了「这场已完赛吗」；已完赛仍要靠联赛官方接口、UEFA 接口或官方赛报页。"
+        "note": "俱乐部官网赛程页是当前**可用兜底**：它只列未赛场次——能回答「接下来有没有比赛」，答不了「这场已完赛吗」；已完赛仍要靠联赛官方接口、UEFA 接口或官方赛报页。"
       },
       "supplemental_fact_sources": [
         {

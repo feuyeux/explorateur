@@ -521,3 +521,70 @@ describe('ai-daily 展示层截断', () => {
     expect(clip('x'.repeat(500), 'en').endsWith('…')).toBe(true)
   })
 })
+
+describe('ai-daily 版别（日报 / 周报）', () => {
+  // 版式共用一套，只有称呼不同。**称呼错位是门禁抓不到的**：check_daily 只管
+  // 「台账与页面对得上」，它不读报头印的是「日报」还是「周报」。所以这里钉一条：
+  // 周报的版面上不许出现「AI 日报」，反之亦然。
+  const fake = (edition: string) => ({
+    edition,
+    issueNo: 49,
+    generatedAt: new Date().toISOString(),
+    nowMs: Date.now(),
+    windowHours: 168,
+    windowLabel: '11/28 — 12/05',
+    tzLabel: 'UTC+8',
+    counts: { items: 0, sourcesOk: 29, sourcesTotal: 29, sourcesFailed: 0, crossSource: 0, filtered: 0 },
+    sections: [],
+    pageCount: 7,
+    pageOf: new Map(),
+    lead: null,
+    sources: [],
+  })
+
+  test('周报用周报的称呼，日报用日报的称呼，互不串台', async () => {
+    const { renderIndex } = await import('../scripts/render.mjs')
+    const weekly = renderIndex(fake('weekly') as never)
+    expect(weekly).toContain('AI 周报')
+    expect(weekly).toContain('本周头条')
+    expect(weekly).toContain('本周收录')
+    expect(weekly).not.toContain('AI 日报')
+
+    const daily = renderIndex(fake('daily') as never)
+    expect(daily).toContain('AI 日报')
+    expect(daily).toContain('今日头条')
+    expect(daily).not.toContain('AI 周报')
+  })
+
+  test('缺 edition 的老报告按日报渲染（不因为少一个字段就崩）', async () => {
+    const { renderIndex } = await import('../scripts/render.mjs')
+    expect(renderIndex(fake(undefined as never) as never)).toContain('AI 日报')
+  })
+})
+
+describe('ai-daily 周报（归纳层）', () => {
+  test('周报门禁的反向验证：好数据放行 + 十三个凿洞逐个被抓', async () => {
+    const { selftest } = await import('../scripts/check_weekly.mjs')
+    const r = selftest()
+    expect(r.ok, r.lines.filter((l: string) => l.startsWith('[FAIL]')).join('\n')).toBe(true)
+    expect(r.lines.filter((l: string) => l.startsWith('[PASS]')).length).toBeGreaterThanOrEqual(15)
+  })
+
+  test('能从带围栏/前后缀的输出里抠出 JSON 对象', async () => {
+    const { extractJsonObject } = await import('../scripts/weekly.mjs')
+    expect(extractJsonObject('说明\n```json\n{"a":1}\n```')).toEqual({ a: 1 })
+    expect(extractJsonObject('{"a":{"b":[1,2]}}')).toEqual({ a: { b: [1, 2] } })
+    expect(extractJsonObject('没有对象')).toBe(null)
+  })
+
+  test('周报打分：同一条新闻，越新分越高；被多家报道分更高', async () => {
+    const { weeklyScore } = await import('../scripts/weekly.mjs')
+    const now = Date.parse('2026-12-05T05:00:00Z')
+    const mk = (ageH: number, also: unknown[] = []) => ({
+      publishedAt: new Date(now - ageH * 3600_000).toISOString(),
+      weight: 0.8, also,
+    })
+    expect(weeklyScore(mk(6) as never, now)).toBeGreaterThan(weeklyScore(mk(60) as never, now))
+    expect(weeklyScore(mk(30, [{ url: 'x' }]) as never, now)).toBeGreaterThan(weeklyScore(mk(30) as never, now))
+  })
+})

@@ -306,7 +306,7 @@ def load_team_aliases() -> dict:
 def check_consistency(report: dict) -> list[tuple[bool, str]]:
     """版面内部一致性——这三条是**踩过的坑**固化成判据：
 
-    1. **头条不许与比分矛盾**：有比分就不许同时写「本周无已完赛」；
+    1. **头条不许与比分矛盾**：有比分就不许同时写「近期无已完赛」；
     2. **赛程卡主客两方齐全**：缺一方的残缺场次不进版面（渲出来是「某某 — 空」）；
     3. **赛程卡里必须有本队**：整联赛结果面没按队过滤时，别队的比赛会混进来。
     """
@@ -338,22 +338,38 @@ def check_consistency(report: dict) -> list[tuple[bool, str]]:
         rows.append((len(refs) == 5, f"{label}：翻页看点 5 行（实得 {len(refs)}）"))
         rows.append((all(r.get("no") != f"{page.get('page_no'):02d}" for r in refs),
                      f"{label}：翻页看点不指向自己"))
-        # 4. 「这周没比赛」与「比赛没取到」必须分两套措辞——
-        #    混写的后果：大字说「本周无已完赛」、正文说「本周赛果未取到」，
-        #    同一页自相矛盾，读者会以为这周真没比赛，而真相是数据没拿到。
+        # 4. 「近期没比赛」与「比赛没取到」必须分两套措辞——
+        #    混写的后果：大字说「近期无已完赛」、正文说「最近一场赛果未取到」，
+        #    同一页自相矛盾，读者会以为近期真没比赛，而真相是数据没拿到。
         #    ⚠️ 只认**整句**，不认散字：「名次未取到」是名次的缺口，
         #    不能因为正文里有个「未取到」就判成赛果缺口。
         body = str(page.get("body") or "")
         if hl.get("unavailable"):
-            rows.append(("本周赛果未取到" in body
-                         and "本周没有已完赛比赛" not in body,
-                         f"{label}：数据缺口页正文写「本周赛果未取到」，"
-                         f"不写「本周没有已完赛比赛」（实得「{body}」）"))
+            rows.append(("最近一场赛果未取到" in body
+                         and "近期没有已完赛比赛" not in body,
+                         f"{label}：数据缺口页正文写「最近一场赛果未取到」，"
+                         f"不写「近期没有已完赛比赛」（实得「{body}」）"))
         elif not hl.get("score"):
-            rows.append(("本周没有已完赛比赛" in body
-                         and "本周赛果未取到" not in body,
-                         f"{label}：确实没比赛的队正文写「本周没有已完赛比赛」，"
-                         f"不写「本周赛果未取到」（实得「{body}」）"))
+            rows.append(("近期没有已完赛比赛" in body
+                         and "最近一场赛果未取到" not in body,
+                         f"{label}：确实没比赛的队正文写「近期没有已完赛比赛」，"
+                         f"不写「最近一场赛果未取到」（实得「{body}」）"))
+
+        # 5. **近期赛果第 1 行必须就是头条那一场**：两块数字各写各的，
+        #    一旦串行，页面上「近 3 场」的第一行会和 104px 大字对不上。
+        recent = page.get("recent_matches") or []
+        if hl.get("score") and recent:
+            rows.append((recent[0].get("score") == hl.get("score"),
+                         f"{label}：近期赛果第 1 行与头条比分一致"
+                         f"（{recent[0].get('score')} vs {hl.get('score')}）"))
+
+        # 6. **口径是「最近一场」，不是「本周」**：版面上不许再出现本周口径的说法。
+        #    这条锁的是 2026-12-05 的口径改动——改了代码却没改文案时，
+        #    页面会写「本周已完赛 1 场」，而读者手里那场可能是三周前的。
+        shown = " ".join(str(page.get(k) or "") for k in ("body", "selection_note"))
+        shown += " " + str((page.get("headline") or {}).get("matchup") or "")
+        rows.append(("本周已完赛" not in shown and "本周无已完赛" not in shown,
+                     f"{label}：版面不再写「本周…」口径（实际取的是最近一场，可跨周）"))
     return rows
 
 
@@ -385,6 +401,8 @@ def selftest() -> int:
              "league_source_kind": "official",
              "headline": {"score": "2-4", "has_match": True,
                           "matchup": "Olympiacos — Milan"},
+             "recent_matches": [{"score": "2-4"}, {"score": "1-1"}],
+             "selection_note": "最近一场已完赛（11.26 周四）",
              "cross_refs": refs_for(1),
              "fixtures": [{"kind": "finished", "score": "2-4", "result": "胜",
                            "home": "Olympiacos", "away": "Milan"},
@@ -396,22 +414,24 @@ def selftest() -> int:
              "league_source_kind": "official",
              "headline": {"score": "3-1", "has_match": True,
                           "matchup": "Barcelona — Atletico"},
+             "recent_matches": [{"score": "3-1"}],
+             "selection_note": "最近一场已完赛（11.28 周六）",
              "cross_refs": refs_for(2), "fixtures": []},
             {"kind": "team", "page_no": 3, "team": "liverpool", "bg": "#C8102E",
              "league": "premierleague",
              "league_pos": 4, "league_pts": 22, "league_degraded": False,
              "league_source_kind": "official",
              "headline": {"score": None, "has_match": False},
-             "body": "截至本周，20 队参赛的英超中，利物浦暂列第 4 名，22 分"
-                     "（12 场）。本周没有已完赛比赛。",
+             "body": "截至 12.05，20 队参赛的英超中，利物浦暂列第 4 名，22 分"
+                     "（12 场）。近期没有已完赛比赛。",
              "cross_refs": refs_for(3), "fixtures": []},
             {"kind": "team", "page_no": 4, "team": "dortmund", "bg": "#FDE100",
              "league": "bundesliga",
              "league_pos": None, "league_pts": None, "league_degraded": True,
              "league_source_kind": "fallback",
              "headline": {"score": None, "has_match": False},
-             "body": "截至本周，20 队参赛的德甲中，多特蒙德名次未取到。"
-                     "本周没有已完赛比赛。",
+             "body": "截至 12.05，20 队参赛的德甲中，多特蒙德名次未取到。"
+                     "近期没有已完赛比赛。",
              "cross_refs": refs_for(4), "fixtures": []},
             {"kind": "team", "page_no": 5, "team": "psg", "bg": "#004170",
              "league": "ligue1",
@@ -564,29 +584,44 @@ def selftest() -> int:
     check("目标队行没标必被抓",
           any("目标队行已标" in r[1] for r in bad), str(bad))
 
-    # --- 反例 16：数据缺口页套用「本周没有已完赛比赛」的措辞 ---
-    #     这就是人眼在米兰页上看到的那处自相矛盾：大字「本周无已完赛」、
-    #     正文「本周赛果未取到」——同一页两套说法。
+    # --- 反例 16：数据缺口页套用「近期没有已完赛比赛」的措辞 ---
+    #     这就是人眼在米兰页上看到的那处自相矛盾：大字「近期无已完赛」、
+    #     正文「最近一场赛果未取到」——同一页两套说法。
     wrong16 = json.loads(json.dumps(good))
     wrong16["pages"][3]["headline"]["unavailable"] = True
     bad = [r for r in check_consistency(wrong16) if not r[0]]
-    check("数据缺口页写「本周没有已完赛比赛」必被抓",
-          any("不写「本周没有已完赛比赛」" in r[1] for r in bad), str(bad))
+    check("数据缺口页写「近期没有已完赛比赛」必被抓",
+          any("不写「近期没有已完赛比赛」" in r[1] for r in bad), str(bad))
 
     wrong16b = json.loads(json.dumps(good))
     wrong16b["pages"][3]["headline"]["unavailable"] = True
-    wrong16b["pages"][3]["body"] = ("截至本周，20 队参赛的德甲中，多特蒙德名次未取到。"
-                                    "本周赛果未取到——版面留白，不填占位数字。")
+    wrong16b["pages"][3]["body"] = ("截至 12.05，20 队参赛的德甲中，多特蒙德名次未取到。"
+                                    "最近一场赛果未取到——版面留白，不填占位数字。")
     bad = [r for r in check_consistency(wrong16b) if not r[0]]
     check("数据缺口页写「未取到」必须放行",
-          not any("不写「本周没有已完赛比赛」" in r[1] for r in bad), str(bad))
+          not any("不写「近期没有已完赛比赛」" in r[1] for r in bad), str(bad))
 
     wrong16c = json.loads(json.dumps(good))
-    wrong16c["pages"][3]["body"] = ("截至本周，20 队参赛的德甲中，多特蒙德名次未取到。"
-                                    "本周赛果未取到——版面留白，不填占位数字。")
+    wrong16c["pages"][3]["body"] = ("截至 12.05，20 队参赛的德甲中，多特蒙德名次未取到。"
+                                    "最近一场赛果未取到——版面留白，不填占位数字。")
     bad = [r for r in check_consistency(wrong16c) if not r[0]]
-    check("确实没比赛的队写「本周赛果未取到」必被抓",
-          any("不写「本周赛果未取到」" in r[1] for r in bad), str(bad))
+    check("确实没比赛的队写「最近一场赛果未取到」必被抓",
+          any("不写「最近一场赛果未取到」" in r[1] for r in bad), str(bad))
+
+    # --- 反例 17：近期赛果第 1 行与大字比分串行 ---
+    wrong17 = json.loads(json.dumps(good))
+    wrong17["pages"][0]["recent_matches"][0]["score"] = "1-1"
+    bad = [r for r in check_consistency(wrong17) if not r[0]]
+    check("近期赛果首行与头条比分不一致必被抓",
+          any("近期赛果第 1 行与头条比分一致" in r[1] for r in bad), str(bad))
+
+    # --- 反例 18：口径没改干净，版面还写「本周已完赛」---
+    wrong18 = json.loads(json.dumps(good))
+    wrong18["pages"][0]["body"] = ("截至本周，20 队参赛的意甲中，AC米兰暂列第 4 名。"
+                                   "本周已完赛 1 场。")
+    bad = [r for r in check_consistency(wrong18) if not r[0]]
+    check("版面残留「本周…」口径必被抓",
+          any("不再写「本周…」口径" in r[1] for r in bad), str(bad))
 
     # --- 数字抽取 ---
     check("数字抽取", collect_numbers("意甲第 4 · 30 分 / 2-4") == ["4", "30", "2", "4"],

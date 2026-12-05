@@ -354,6 +354,28 @@ export function checkAiFingerprint(path: string, platform: string): string[] {
   return problems
 }
 
+/** 把事实表的**数值叶子**摊平：嵌套的普通对象继续下钻，数组整体跳过。
+ *
+ * 为什么要下钻：产线的事实表不止一种形状——`publish-copy` 手写的是一层扁平
+ * 键值，而 `league-weekly-report` 的 `build_publish_facts.py` 产的是
+ * `{scope, facts: {...}, sources: [...]}`（数字都在 `facts` 里，`sources`
+ * 是逐页出处清单）。只读顶层等于把整张表当空表，所有数字都判「找不到出处」。
+ *
+ * 为什么跳过数组：数组装的是记录（`sources` 里的 `page_no`、行号这类元数据），
+ * 拿它们当出处会把「页号恰好等于声称的数字」这种巧合放行——那正是判据要拦的。
+ */
+function flattenFactValues(v: unknown, out: unknown[], depth = 0): void {
+  if (depth > 3) return
+  if (Array.isArray(v)) return
+  if (v !== null && typeof v === 'object') {
+    for (const x of Object.values(v as Record<string, unknown>)) {
+      flattenFactValues(x, out, depth + 1)
+    }
+    return
+  }
+  out.push(v)
+}
+
 /** 事实表里全部可作数字出处的值（数值直接收；字符串能 parse 成数字的也收）。 */
 export function factNumbers(facts: Record<string, unknown> | null | undefined): Set<number> {
   const out = new Set<number>()
@@ -361,7 +383,9 @@ export function factNumbers(facts: Record<string, unknown> | null | undefined): 
   // 只按 Python float() 的接受面收：可选符号 + 数字（含 . 与科学计数）。
   // JS Number() 会吞 "0x10"（Python float() 不收），十六进制不能当出处。
   const pyFloatAble = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/
-  for (const v of Object.values(facts)) {
+  const leaves: unknown[] = []
+  for (const v of Object.values(facts)) flattenFactValues(v, leaves)
+  for (const v of leaves) {
     if (typeof v === 'boolean') continue
     if (typeof v === 'number') {
       out.add(v)

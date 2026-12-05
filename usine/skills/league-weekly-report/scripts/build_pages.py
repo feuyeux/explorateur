@@ -2,7 +2,7 @@
 """build_pages.py — 版面数据模型 → 6 页 HTML（报纸版面）。
 
 参照的版面是「RO﻿SSONERI Weekly」那一版：顶部日期行 + 大报头 + 黑色信息条
-+ 本周头条 + 比赛图注 + 翻页看点目录 + 底部三张赛程卡。
++ 本期头条 + 比赛图注 + 翻页看点目录 + 底部赛程卡（栏数按卡数）。
 
 **队页背景色 = 该队 `brand.primary`**（用户口径：每队页用本队主色调）。
 所以版面不能是「白底黑字」的固定模板——文字色必须随底色走（深色底配浅字、
@@ -194,7 +194,7 @@ def team_css(bg: str, ink: str, dim: str, faint: str, rule: str, panel: str) -> 
 
   /* 头条区吃掉页面里剩下的高度：空白收进栏内（两栏底部对齐），
      而不是留一条横空白夹在「翻页看点」和底部赛程卡之间。 */
-  .lead { display:flex; gap:24px; align-items:stretch; min-height:540px; flex:1 1 auto; }
+  .lead { display:flex; gap:24px; align-items:stretch; min-height:0; flex:1 1 auto; }
   .lead-main { flex:1 1 56%; min-width:0; display:flex; flex-direction:column; }
   .lead-side { flex:0 0 39%; border:2px solid $ink; padding:14px 16px 12px;
     display:flex; flex-direction:column; }
@@ -206,14 +206,14 @@ def team_css(bg: str, ink: str, dim: str, faint: str, rule: str, panel: str) -> 
   .headline .score.empty { font-size:34px; color:$dim; margin:22px 0 16px; }
   .headline .matchup { font-size:28px; font-weight:700; letter-spacing:.5px; }
   .headline .body { font-size:21px; line-height:1.72; margin-top:14px; text-align:justify; }
-  .weeklist { margin-top:14px; }
-  .weeklist .wl-title { font-family:$serif; font-weight:700; font-size:20px;
+  .weeklist { margin-top:10px; }
+  .weeklist .wl-title { font-family:$serif; font-weight:700; font-size:18px;
     letter-spacing:2px; border-bottom:2px solid $rule; padding-bottom:6px; margin-bottom:4px; }
-  .weeklist .wl { padding:9px 0; border-bottom:1px solid $rule; }
-  .weeklist .wl-h { display:flex; gap:12px; font-size:16px; color:$dim; }
+  .weeklist .wl { padding:6px 0; border-bottom:1px solid $rule; }
+  .weeklist .wl-h { display:flex; gap:12px; font-size:15px; color:$dim; }
   .weeklist .wl-b { display:flex; align-items:baseline; gap:14px; margin-top:3px; }
-  .weeklist .wl .m { flex:1; font-weight:700; font-size:20px; }
-  .weeklist .wl .s { font-family:$serif; font-weight:700; font-size:26px;
+  .weeklist .wl .m { flex:1; font-weight:700; font-size:19px; }
+  .weeklist .wl .s { font-family:$serif; font-weight:700; font-size:24px;
     white-space:nowrap; }
   .quotebar { border-top:2px solid $rule; border-bottom:2px solid $rule;
     padding:12px 0; margin-top:16px; }
@@ -272,7 +272,10 @@ def team_page_html(page: dict) -> str:
     """一个队页的 HTML。
 
     版面对齐参考图那一版：顶栏 + 大报头 + 黑色信息条 + **左文右档**的头条区
-    + 翻页看点 + 底部三列赛程卡。
+    + 翻页看点 + 底部赛程卡（栏数 = 实际卡数）。
+
+    口径：头条是**截至基准日的最近一场已完赛**（可跨周），左栏「近期赛果」列最近
+    N 场；页面文字里不出现「本周」——本版不按自然周截断。
 
     右栏那一块在参考图里是官方比赛照；本版**不抓官方照片**（版权 + 可复现性），
     换成「官方赛果存档 + 官方积分榜切片」——同样是事实，且可 diff。
@@ -293,36 +296,42 @@ def team_page_html(page: dict) -> str:
     if page.get("league_degraded"):
         pos_txt += "（降级源）"
 
-    # 黑色信息条中段：本周口径（事实，不抄参考图那一版的栏目名）
-    fin = page.get("week_finished_count")
-    sch = page.get("week_scheduled_count")
-    if isinstance(fin, int) or isinstance(sch, int):
-        week_seg = (f"本周已完赛 {fin if isinstance(fin, int) else 0} 场"
-                    f" · 未赛 {sch if isinstance(sch, int) else 0} 场")
+    # 黑色信息条中段：近期战绩（事实，不抄参考图那一版的栏目名）。
+    # 口径 = 页面「近期赛果」列出的那几场：`近 3 场 2 胜 1 平 · 未赛 1 场`。
+    # 不写「本周」——本版取的是**最近一场**，可以跨周。
+    sch = page.get("scheduled_count")
+    recent_n = len(page.get("recent_matches") or [])
+    rec = page.get("recent_record") or ""
+    if recent_n:
+        recent_seg = f"近 {recent_n} 场 {rec}".strip()
+        if isinstance(sch, int) and sch > 0:
+            recent_seg += f" · 未赛 {sch} 场"
+    elif (page.get("headline") or {}).get("unavailable"):
+        recent_seg = "赛果未取到"
     else:
-        week_seg = "本周赛程未取到"
+        recent_seg = "近期无已完赛"
 
     hl = page.get("headline") or {}
     headline_bits = [b for b in (hl.get("competition"), hl.get("round")) if b]
     if hl.get("unavailable"):
-        # 数据缺口与「这周没比赛」是两回事，措辞必须分开
-        headline_line = "赛果未取到"
+        # 数据缺口与「近期没比赛」是两回事，措辞必须分开
+        headline_line = "最近一场未取到"
     elif headline_bits:
         headline_line = " · ".join(esc(b) for b in headline_bits)
     elif hl.get("has_match"):
-        headline_line = "本周已完赛"
+        headline_line = "最近一场已完赛"
     else:
-        headline_line = "本周无已完赛"
+        headline_line = "近期无已完赛"
 
-    # 大字中心：比分（事实）。没有比分就写「本周无已完赛」，不编。
+    # 大字中心：比分（事实）。没有比分就写「近期无已完赛」，不编。
     if hl.get("score"):
         score_html = f'<div class="score">{esc(hl["score"])}</div>'
         matchup_html = f'<div class="matchup">{esc(hl.get("matchup"))}</div>'
     elif hl.get("unavailable"):
-        score_html = '<div class="score empty">本周赛果未取到</div>'
+        score_html = '<div class="score empty">最近一场未取到</div>'
         matchup_html = ""
     else:
-        score_html = '<div class="score empty">本周无已完赛</div>'
+        score_html = '<div class="score empty">近期无已完赛</div>'
         matchup_html = ""
 
     # 右栏：官方赛果存档
@@ -342,7 +351,7 @@ def team_page_html(page: dict) -> str:
         if finished.get("venue"):
             facts.append(("场地", str(finished["venue"])))
     else:
-        facts.append(("本周赛果", "未取到——见下方缺口栏"))
+        facts.append(("近期赛果", "未取到——见下方缺口栏"))
     facts_html = "".join(
         f'<tr><td class="k">{esc(k)}</td><td>{esc(v)}</td></tr>' for k, v in facts)
 
@@ -368,8 +377,8 @@ def team_page_html(page: dict) -> str:
     caption = page.get("caption") or ""
     caption_html = f'<div class="cap">{esc(caption)}</div>' if caption else ""
 
-    # 本周赛果一览：该队本周**全部**已完赛场次
-    week_rows = page.get("week_finished") or []
+    # 近期赛果：该队**最近 N 场**已完赛（跨周；不是自然周内的全部场次）
+    week_rows = page.get("recent_matches") or []
     if week_rows:
         wl_html = "".join(
             f'<div class="wl">'
@@ -380,7 +389,7 @@ def team_page_html(page: dict) -> str:
             f'{(" " + esc(r["result_phrase"])) if r.get("result_phrase") else ""}</span>'
             f'</div></div>'
             for r in week_rows)
-        weeklist_html = (f'<div class="weeklist"><div class="wl-title">本周赛果</div>'
+        weeklist_html = (f'<div class="weeklist"><div class="wl-title">近期赛果</div>'
                          f'{wl_html}</div>')
     else:
         weeklist_html = ""
@@ -414,7 +423,7 @@ def team_page_html(page: dict) -> str:
     ncols = len(fixtures) if fixtures else 1
     if not fx_html:
         fx_html = ('<div class="fx fx-empty" style="color:%s">'
-                   '本周没有可排的赛程卡——数据缺口，不填占位</div>' % dim)
+                   '没有可排的赛程卡——数据缺口，不填占位</div>' % dim)
 
     degraded_note = ""
     if page.get("gaps"):
@@ -422,7 +431,7 @@ def team_page_html(page: dict) -> str:
             f'<div class="gapnote" style="color:{dim};border-color:{rule}">'
             + "；".join(esc(g) for g in page["gaps"]) + "</div>")
 
-    week_iso = page.get("week_iso") or ""
+    week_iso = page.get("asof_iso") or ""
     right_top = (f"{esc(week_iso)} · 本期 6 版" if week_iso else "本期 6 版")
 
     return f"""<!DOCTYPE html>
@@ -448,8 +457,8 @@ def team_page_html(page: dict) -> str:
 
   <div class="bar">
     <div class="seg">
-      <span>{esc(page.get('week_label'))}</span>
-      <span>{esc(week_seg)}</span>
+      <span>{esc(page.get('window_label'))}</span>
+      <span>{esc(recent_seg)}</span>
     </div>
     <div class="seg">
       <span>{pos_txt}</span>
@@ -460,7 +469,7 @@ def team_page_html(page: dict) -> str:
   <div class="lead">
     <div class="lead-main">
       <div class="headline">
-        <span class="tag">本周头条</span>
+        <span class="tag">本期头条</span>
         <span class="ctx">{headline_line}</span>
         {score_html}
         {matchup_html}
@@ -505,36 +514,36 @@ def standings_css(bg: str, ink: str, dim: str, rule: str, accent: str) -> str:
     font-size:19px; color:$dim; border-bottom:3px solid $ink; padding-bottom:8px; }
   .topline .mid { font-family:$serif; font-style:italic; color:$ink; font-size:22px; }
   .masthead { display:flex; justify-content:space-between; align-items:flex-end;
-    border-bottom:3px solid $ink; padding:12px 0 10px; }
-  .masthead .zh { font-family:$serif; font-weight:900; font-size:74px; line-height:1.05; }
+    border-bottom:3px solid $ink; padding:10px 0 9px; }
+  .masthead .zh { font-family:$serif; font-weight:900; font-size:68px; line-height:1.02; }
   .masthead .en { font-family:$serif; font-style:italic; font-size:24px; color:$dim; }
-  .lead { display:flex; gap:24px; align-items:flex-start; margin-top:14px; }
+  .lead { display:flex; gap:24px; align-items:flex-start; margin-top:10px; }
   .lead-main { flex:1 1 63%; min-width:0; }
   .lead-side { flex:0 0 33%; border:2px solid $ink; padding:12px 15px 11px; }
   .sum { width:100%; border-collapse:collapse; }
-  .sum td { padding:8px 0; border-bottom:1px solid $rule; font-size:19px; }
-  .sum .lg { font-family:$serif; font-weight:700; font-size:21px; width:70px; }
+  .sum td { padding:6px 0; border-bottom:1px solid $rule; font-size:18px; }
+  .sum .lg { font-family:$serif; font-weight:700; font-size:20px; width:66px; }
   .sum .tm { width:128px; font-weight:700; }
   .sum .pp { width:128px; color:$dim; }
   .side-title { font-family:$serif; font-weight:700; font-size:20px; letter-spacing:2px;
     border-bottom:2px solid $ink; padding-bottom:6px; margin-bottom:8px; }
   .side-note { font-size:15px; line-height:1.55; color:$dim; }
   .side-note .warn { color:#F0A202; }
-  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-top:16px; }
-  .blk { border:1px solid $rule; padding:10px 11px 8px; }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:11px; margin-top:10px; }
+  .blk { border:1px solid $rule; padding:8px 9px 6px; }
   .blk-head { display:flex; flex-direction:column; gap:3px;
     border-bottom:2px solid $ink; padding-bottom:7px; margin-bottom:6px; }
-  .blk-name { font-family:$serif; font-weight:700; font-size:24px; letter-spacing:1px; }
-  .blk-target { font-size:13px; }
-  .tag-deg { font-size:12px; color:#F0A202; }
+  .blk-name { font-family:$serif; font-weight:700; font-size:22px; letter-spacing:1px; }
+  .blk-target { font-size:12px; }
+  .tag-deg { font-size:11px; color:#F0A202; }
   .blk table { width:100%; border-collapse:collapse; }
-  .blk td { padding:4px 0; border-bottom:1px solid $rule; font-size:15px;
-    line-height:1.25; }
-  .blk .pos { width:26px; padding-right:7px; }
-  .blk .num { width:32px; text-align:right; padding-left:9px; }
+  .blk td { padding:8px 0; border-bottom:1px solid $rule; font-size:14px;
+    line-height:1.3; }
+  .blk .pos { width:19px; padding-right:4px; }
+  .blk .num { width:26px; text-align:right; padding-left:4px; }
   .blk .empty { font-size:13px; text-align:center; padding:12px 0; }
-  .foot { margin-top:auto; padding-top:12px; border-top:1px solid $rule;
-    font-size:14px; color:$dim; }""").substitute(
+  .foot { margin-top:auto; padding-top:10px; border-top:1px solid $rule;
+    font-size:13px; color:$dim; }""").substitute(
         w=PAGE_W, h=PAGE_H, bg=bg, ink=ink, dim=dim, rule=rule, accent=accent,
         serif=FONT_SERIF, sans=FONT_SANS)
 
@@ -543,7 +552,7 @@ def standings_page_html(page: dict) -> str:
     """第 6 页：五联赛周排名。
 
     版式 = 顶栏 + 报头 + **摘要头**（五队一行一个联赛）+ 五列完整积分榜 + 页脚来源行。
-    摘要头那五行是**从各队页派生**的一句话摘要（名次 / 积分 / 本周比分），
+    摘要头那五行是**从各队页派生**的一句话摘要（名次 / 积分 / 最近一场比分），
     不是另写的一套文案。
     """
     bg = page.get("bg") or "#1A1A1A"
@@ -610,7 +619,7 @@ def standings_page_html(page: dict) -> str:
       <table>{rows_html}</table>
     </div>"""
 
-    week_iso = page.get("week_iso") or ""
+    week_iso = page.get("asof_iso") or ""
     right_top = (f"{esc(week_iso)} · 本期 6 版" if week_iso else "本期 6 版")
 
     return f"""<!DOCTYPE html>
@@ -701,15 +710,16 @@ def selftest() -> int:
         "kind": "team", "page_no": 1, "team": "milan", "team_zh": "AC米兰",
         "team_en": "AC Milan", "league_zh": "意甲", "bg": "#FB090B", "fg": "#FFFFFF",
         "accent": "#000000", "masthead_zh": "米兰周报", "masthead_en": "ROSSONERI Weekly",
-        "city_line": "Milano · Italia", "week_label": "11.23 — 11.30",
-        "week_iso": "2026-W48", "issue_date": "2026年11月30日 · 星期一",
+        "city_line": "Milano · Italia", "window_label": "截至 11.30",
+        "asof_iso": "2026-11-30", "issue_date": "2026年11月30日 · 星期一",
         "headline": {"competition": "UEFA Europa League", "round": "Matchday 5",
                      "score": "2-4", "result": "胜", "result_phrase": "客胜",
                      "matchup": "Olympiacos — Milan", "date_label": "11.26 周四",
                      "has_match": True},
         "caption": "11.26 周四｜UEFA Europa League｜Olympiacos 2-4 Milan",
-        "body": "截至本周，20 队参赛的意甲中，AC米兰 暂列意甲第 4 名，30 分（13 场）。",
-        "selection_note": "本周已完赛 1 场 · 取最晚开球的一场",
+        "body": "截至 11.30，20 队参赛的意甲中，AC米兰 暂列意甲第 4 名，30 分（13 场）。"
+                "近 2 场 1 胜 1 平；最近一场 11.26 周四 Olympiacos 2-4 Milan。",
+        "selection_note": "最近一场已完赛（11.26 周四）· 更早 1 场见「近期赛果」",
         "sources": [{"kind": "match", "url": "https://example.invalid/milan"},
                     {"kind": "standings", "url": "https://example.invalid/seriea"}],
         "standings_slice": [{"pos": 3, "team": "Napoli", "pl": 13, "pts": 33},
@@ -719,9 +729,17 @@ def selftest() -> int:
         "cross_refs": [{"no": "02", "title": "巴萨周报",
                         "desc": "西甲第 1 名｜39 分｜Barcelona 3-1 Atletico"},
                        {"no": "06", "title": "五联赛周排名",
-                        "desc": "五联赛本周积分榜"}],
+                        "desc": "五联赛最新积分榜"}],
         "league_pos": 4, "league_pts": 30, "league_pl": 13,
-        "week_finished_count": 1, "week_scheduled_count": 1,
+        "finished_count": 4, "scheduled_count": 1, "recent_record": "1 胜 1 平",
+        "recent_matches": [
+            {"date": "2026-11-26", "date_label": "11.26 周四",
+             "competition": "UEFA Europa League", "matchup": "Olympiacos — Milan",
+             "score": "2-4", "result": "胜", "result_phrase": "客胜"},
+            {"date": "2026-11-22", "date_label": "11.22 周日",
+             "competition": "Serie A", "matchup": "Milan — Frosinone",
+             "score": "1-1", "result": "平", "result_phrase": "主平"},
+        ],
         "league_degraded": False,
         "league_source_kind": "official",
         "fixtures": [{"kind": "finished", "date_label": "11.26 周四",
@@ -757,11 +775,19 @@ def selftest() -> int:
           "官方积分榜" in out and 'class="me"' in out, out.count('class="me"'))
     check("翻页看点列的是**别页**摘要",
           "巴萨周报" in out and "39 分" in out and "五联赛周排名" in out)
-    check("正文段写进版面", "截至本周" in out and "暂列" in out)
-    check("选取说明写进版面", "本周已完赛 1 场" in out)
+    check("正文段写进版面", "截至 11.30" in out and "暂列" in out)
+    check("正文写近期战绩与最近一场", "近 2 场 1 胜 1 平" in out and "最近一场" in out)
+    check("选取说明写进版面", "最近一场已完赛" in out)
     check("来源主机写进版面", "example.invalid" in out)
-    check("信息条中段写的是本周口径", "本周已完赛 1 场 · 未赛 1 场" in out)
-    check("顶栏右段写 ISO 周与版数", "2026-W48 · 本期 6 版" in out)
+    check("信息条中段写的是近期口径（近 N 场 + 战绩 + 未赛）",
+          "近 2 场 1 胜 1 平 · 未赛 1 场" in out,
+          out[out.find('class="bar"'):out.find('class="bar"') + 260])
+    check("页面文案不再出现「本周」", "本周" not in out,
+          str([ln for ln in out.splitlines() if "本周" in ln][:3]))
+    check("左栏列出近期赛果（两场都在）",
+          "近期赛果" in out and "Olympiacos — Milan" in out
+          and "Milan — Frosinone" in out)
+    check("顶栏右段写基准日与版数", "2026-11-30 · 本期 6 版" in out)
     check("底部赛程卡是分栏结构", out.count('class="fx"') == 2, str(out.count('class="fx"')))
 
     # --- 结果为空 → 不渲染空徽章框（PNG 上看着像个「=」字）---
@@ -794,7 +820,7 @@ def selftest() -> int:
     sp = {"kind": "standings", "page_no": 6, "masthead_zh": "五联赛周排名",
           "masthead_en": "Five Leagues Weekly Table", "bg": "#1A1A1A",
           "fg": "#F6F3EC", "accent": "#C8102E",
-          "week_iso": "2026-W48", "issue_date": "2026年11月30日 · 星期一",
+          "asof_iso": "2026-11-30", "issue_date": "2026年11月30日 · 星期一",
           "summary": [
               {"league": "seriea", "league_zh": "意甲", "team": "AC米兰",
                "pos": 4, "pts": 30, "teaser": "意甲第 4 名｜30 分｜Olympiacos 2-4 Milan",
@@ -822,9 +848,9 @@ def selftest() -> int:
           out4.count("font-weight:700"))
     check("排名页有摘要头（五队一行）",
           "AC米兰" in out4 and "巴黎圣日耳曼" in out4 and "意甲" in out4)
-    check("排名页摘要头带本周比分", "Olympiacos 2-4 Milan" in out4, out4[:200])
+    check("排名页摘要头带最近一场比分", "Olympiacos 2-4 Milan" in out4, out4[:200])
     check("排名页数据来源档写明降级原因", "官方站抓不到表格数据" in out4)
-    check("排名页顶栏有期号", "2026-W48 · 本期 6 版" in out4)
+    check("排名页顶栏有基准日", "2026-11-30 · 本期 6 版" in out4)
 
     # --- 未知页类型必须报错 ---
     try:

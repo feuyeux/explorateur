@@ -14,7 +14,10 @@ description: >
   rejected by a deterministic gate, and an entry with no usable material is
   left blank rather than padded with filler. Use when the user wants an AI
   daily / AI news digest / 大模型日报 / AI 行业资讯快报 as printed newspaper
-  pages or an HTML report. Not for narrated video recaps (`multilingual-video-poetry`),
+  pages or an HTML report; also produces an AI **weekly** edition
+  (`--edition weekly --hours 168`) whose front page is synthesis — lead
+  story, numbers, briefs, trends, per-section storylines — not a list of
+  entries with a bar chart. Not for narrated video recaps (`multilingual-video-poetry`),
   not for football or other sports weeklies (`league-weekly-report`), not for
   general poster or one-page layout (`one-page-poster`), not for writing
   publish copy (`publish-copy`), not for actually posting (`multilingual-video-publishing`),
@@ -42,13 +45,28 @@ pnpm exec tsx <skill>/scripts/preview.mjs \
 
 **默认落位**：`usine/examples/ai-daily/<日期>/`（内容产物，**不入库**——根 `.gitignore` 的 `examples/` 兜底）。**项目根不是仓库根**：产物落在项目目录里，不落在仓库根（AGENTS.md 的产物落位纪律）。
 
+### 周报版（`--edition weekly`）
+
+**周报不是「日报换个报头」。** 日报回答「今天发生了什么」，所以是条目流；周报回答「这一周到底发生了什么、意味着什么」，所以是**归纳**：头版 = 本周头条 3 段 + 本周数字 + 本周要闻 6 条 + 本周脉络 2 条；六个栏目版每版 2–3 条「本周主线」，每条是一段 100–140 字的综述，后面挂支撑报道的链接。**不画各版条目数柱状图，也不把几百条一句话铺成版面**——条目数不是信息（2026-12-05 首版就是 245 条清单 + 柱状图，用户的原话是「带不来任何的实际信息」）。
+
+```bash
+node <skill>/scripts/build_daily.mjs --hours 168 --edition weekly --force [--lead <原文链接>]
+```
+
+- **时间窗要显式给**：`--hours 168` 是「过去 7 天」。脚本不按版别自动改窗口——一周从哪一刻算起是编辑决定，不该由脚本猜。
+- **选稿**：每版最多 14 条进候选池，按周尺度打分（覆盖家数 × 信源权重 × 72 小时半衰期）；成稿条数由归纳决定（实测 30–40 条），其余留在 `items.json`。版面同时印「收录 N 条 / 成稿 M 条」。
+- **每一块归纳都过机器对账**：块里的每个数字必须在**它所引条目**的原文里逐字出现（复用 `curate.mjs` 的 `grounded()`），对不上就**丢这一块**——不修补、不改写；丢到一块不剩时，头条退回条目摘要、栏目版留白。
+- **社区热度不进周报**：下载量、点赞、评论、star 命中即丢块，也不许进数字卡（热度只说明被点了多少下，不说明发生了什么）。
+- **头条由编辑钉住**：`--lead <原文链接>`（链接不在本期台账里就退出 2）。自动打分算得出「哪条被转得最多」，算不出「哪条是这周的大事」。
+- **门禁换成 `check_weekly.mjs`**：34 项（台账/页面/链接/引用/数字对账/信源视角/热度/数字卡/落版/台账与页面一致/主线覆盖 2/3 版/要闻 ≥3 条/脉络 ≥1 条/空版留白/计数/占位与弯引号/过滤留痕），自带 14 个凿洞的反向验证；`--edition weekly` 时自动跑。**归纳整层失败会判红**（2026-12-05 实测网关连丢 7 次调用，整期只剩一条摘要而当时的门禁全绿）。
+
 产物：
 
 | 文件 | 是什么 |
 |---|---|
-| `index.html` | **头版导览**：报头、黑带、头条、翻页看点索引、底部三张数字卡、信源台账 |
-| `p02-model.html` … `p07-policy.html` | **各版详情页**：每版一条详情，含原文标题、来源、原文链接、跨源共振 |
-| `items.json` | 机读台账：每条条目的来源 / 时间 / 链接 / 改写结果，以及被过滤条目的留痕 |
+| `index.html` | 日报：头版导览（头条、翻页看点、三张数字卡）。周报：本周头条 3 段、本周数字、本周要闻、本周脉络、本版目录 |
+| `p02-model.html` … `p07-policy.html` | 日报：各版条目详情。周报：每版 2–3 条主线（综述 + 支撑报道） |
+| `items.json` | 机读台账：来源 / 时间 / 链接 / 改写结果 / 被过滤条目的留痕；周报另有 `weekly` 段（归纳结果与丢弃记录） |
 
 ## 每日执行的完整序列
 
@@ -66,11 +84,11 @@ pnpm exec tsx <skill>/scripts/preview.mjs \
 |---|---|---|
 | 1 | **基准时间窗**（抓最近多少小时） | 默认 48 小时。36 小时太紧：MarkTechPost 的上一篇正好落在 30 小时前，会被整源漏掉 |
 | 2 | **要不要 LLM 改写** | 不改写就出英文原题版（优雅降级，不报错）。中文日报必须改写 |
-| 3 | **产物落哪** | 默认 `usine/examples/ai-daily/<日期>/`。**不许落在仓库根**（`build/` 会长在根上，门禁按目录名判定，不看 .gitignore） |
+| 3 | **产物落哪** | 默认 `usine/examples/ai-daily/<日期>/`（周报版 `usine/examples/ai-weekly/<日期>/`）。**不许落在仓库根**（`build/` 会长在根上，门禁按目录名判定，不看 .gitignore） |
 | 4 | **网关凭据** | 只读 `config/.env` 的 `LLM_FUYAO_BASE_URL` / `LLM_FUYAO_API_KEY`（环境变量优先）。缺了 → 整批退回英文原题，**不报错** |
 | 5 | **摘要口径** | 「这条新闻讲了什么」。信源视角的元描述一律不许上版（见下节），本 skill 不提供开关——这不是风格偏好，是产品定义 |
 
-第 1 项由 `--hours` 给；第 2 项由 `--no-llm` 关；第 3 项由 `--out` 给。
+第 1 项由 `--hours` 给；第 2 项由 `--no-llm` 关；第 3 项由 `--out` 给；版别由 `--edition daily|weekly` 给（默认 `daily`）；头条由 `--lead <原文链接>` 钉住（不给则按打分自动选）。
 
 ## 摘要口径：页面写的是资讯本身
 

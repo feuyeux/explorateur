@@ -95,6 +95,30 @@ export async function chat(cfg, messages, { maxTokens = 6800, temperature = 0.2,
   }
 }
 
+/**
+ * 带一次重试的 chat。
+ *
+ * **为什么要重试**：网关是本地 vLLM，实测会整批超时（2026-12-05 周报：8 批改写
+ * 里 4 批直接失败，随后 7 次归纳调用全部抛错，整期周报只剩一条摘要）。
+ * 这类失败是瞬时的，隔一两秒重发一次大多能过；不重试的代价是整期版面塌成留白，
+ * 而门禁（当时）还把「全空」判成合法。
+ *
+ * **只重试一次**：连试两次不收敛就是真的坏了（纪律：同一修复连试 2 次就停），
+ * 继续重试只会把跑批时间拖长。
+ */
+export async function chatWithRetry(cfg, messages, opts = {}, retries = 1) {
+  let lastErr
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await chat(cfg, messages, opts)
+    } catch (e) {
+      lastErr = e
+      if (i < retries) await new Promise((r) => setTimeout(r, 1500))
+    }
+  }
+  throw lastErr
+}
+
 /** 从可能带 markdown 围栏的输出里抠出 JSON 数组。 */
 export function extractJsonArray(text) {
   if (typeof text !== 'string') return null
@@ -333,7 +357,7 @@ export async function curate(clusters, opts = {}) {
     ].join('\n')
 
     try {
-      const raw = await chat(cfg, [
+      const raw = await chatWithRetry(cfg, [
         { role: 'system', content: '你只输出 JSON 数组。' },
         { role: 'user', content: prompt },
       ], { maxTokens: 6800, temperature: 0.2, timeoutMs: 240_000 })
@@ -403,7 +427,7 @@ export async function curate(clusters, opts = {}) {
     // 导语的素材同样先过闸：容器句进 prompt，模型就会把容器框架带进导语。
     const leadMat = usableMaterial(head.summary)
     try {
-      const raw = await chat(cfg, [
+      const raw = await chatWithRetry(cfg, [
         { role: 'system', content: '你只输出纯文本导语，不要标题、不要 JSON。' },
         {
           role: 'user',

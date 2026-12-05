@@ -1,37 +1,42 @@
 #!/usr/bin/env python3
-"""resolve_week.py — 「本周哪些注册队有已完赛比赛」的**周口径**解析器。
+"""resolve_week.py — 「截至基准日，每支注册队的**最近一场已完赛**是哪一场」的解析器。
 
-`resolve_match.py` 回答的是「当前赛季最新一场」（不限时间窗口，取赛季内最近的一场
-已完赛）。产品口径里的「本周」是另一件事：**asof 所在的自然周（周一~周日）**。
-两者的答案不一样——本轮实跑就是例证：11-03/11-04 的欧冠 MD4 在「赛季最新」口径下
-被联赛场次盖住，在「本周」口径下却是这几支队本周唯一的已完赛比赛。
+口径（2026-12-05 改）：**最近一场已完赛，不按自然周截断**。原来的「本周 = asof 所在
+自然周」在周初/国际比赛周会拿不全——周二出报时本周一场没踢、周一才踢完的那场又被
+周界切掉，五队里常常两三队只能留白。现在的窗口是**滚动窗口**：
 
-一条命令给出：本周（周一起止）内，每支注册队有几场已完赛、候选是哪几场、选取依据是什么。
+    回溯窗口 = [asof - lookback_days, asof]     （默认 120 天）
+    前瞻窗口 = [asof, asof + forward_days]      （默认 14 天，只用于底部赛程卡）
+
+- 头条 = 窗口内 `finished` 且日期 ≤ asof 的**最晚一场**（跨周、跨赛事：联赛 / 欧冠 / 欧联 / 杯赛）；
+- `recent` = 同一批已完赛里**最近的 N 场**（默认 3），供版面「近期赛果」逐场列；
+- `alternatives` = 比头条更早的场次（最多留 5 条），写明为什么没选它；
+- 前瞻窗口里的未赛场次只进底部赛程卡，**不充数当已完赛**。
 
 数据面（三条，按可靠性排序）：
 
 1. **UEFA 官方接口**（跨赛事：欧冠 / 欧联的事实源是赛事组织者）：
    `https://match.uefa.com/v5/matches?competitionId=1&fromDate=…&toDate=…&limit=100&offset=0`
-   —— 本轮实测只有 `competitionId=1`（欧冠）返回数据；欧联（UEL）的比赛 id 在本环境
-   **无法通过列表接口发现**（见 assets/leagues.json 的 `uel` 条目），所以欧联场次只能
-   靠俱乐部官网赛程面 / 官方频道视频标题反查——本脚本会把这写成缺口，不假装能列全。
+   —— 实测只有 `competitionId=1`（欧冠）返回数据；欧联（UEL）的比赛 id 在本环境
+   **无法通过列表接口发现**（见 assets/leagues.json 的 `uel` 条目），欧联场次只能
+   靠俱乐部官网赛程面 / 官方赛报页反查——本脚本把这写成缺口，不假装能列全。
 2. **各队既有联赛适配器**（复用 resolve_match 的赛程面解析器，不重写一套）。
 3. **俱乐部官网赛程面兜底**（teams.json 的 `club_site.fixtures_url`）：
    psg.fr 的月度赛程页（`parse_psg_fixtures`）与 acmilan.com 的「Next Games」块
-   （`parse_next_games_block`）。**这一面只列未赛场次**——能回答「本周有没有比赛」，
-   答不了「本周这场已完赛吗」。
+   （`parse_next_games_block`）。**这一面只列未赛场次**——能回答「接下来有没有比赛」，
+   答不了「上一场踢完没有」。
 
-选取口径：**本周内已完赛的场次，按开球时间取最晚的一场**（同周更早开球的记进
-`alternatives`，并写明为什么没选它）。本周没有已完赛 = 明确报「本周无已完赛」，
-不拿未赛场次冒充。
+**「没比赛」与「没取到」是两件事**：`no_finished` = 窗口内确实没有已完赛（例如赛季
+间歇），`data_gap` = 数据面答不出来。两者在版面是两套措辞，不许混写。
 
 用法：
-    python3 scripts/resolve_week.py --asof 2026-11-07            # 默认阵容 5 队
-    python3 scripts/resolve_week.py --asof 2026-11-07 --teams barcelona,milan
-    python3 scripts/resolve_week.py --asof 2026-11-07 --out week.json
-    python3 scripts/resolve_week.py --selftest                   # 离线回归（不联网）
+    python3 scripts/resolve_week.py --asof 2026-12-05                 # 默认阵容 5 队
+    python3 scripts/resolve_week.py --asof 2026-12-05 --recent 5      # 近期赛果列 5 场
+    python3 scripts/resolve_week.py --asof 2026-12-05 --lookback-days 60
+    python3 scripts/resolve_week.py --asof 2026-12-05 --out week.json
+    python3 scripts/resolve_week.py --selftest                        # 离线回归（不联网）
 
-退出码：0 = 报告产出，且每支目标队都有结论（有已完赛候选 / 明确「本周无已完赛」）；
+退出码：0 = 报告产出，且每支目标队都有结论（有已完赛候选 / 明确「近期无已完赛」）；
         1 = 报告产出，但有队伍**无法判定**（数据面缺口，例如欧联 id 发现路径缺失）——
             报告仍然产出并写明缺口来源，退出码只是提醒人手动补；
         2 = 参数 / 环境坏了。
@@ -80,18 +85,31 @@ def load_registry_full() -> tuple[dict, dict, dict]:
         leagues = json.load(fh)
     return raw.get("teams", {}), raw.get("default_lineup", {}), leagues.get("leagues", {})
 
-# ---------------------------------------------------------------- 周窗口
+# ---------------------------------------------------------------- 滚动窗口
+
+LOOKBACK_DAYS = 120      # 回溯窗口：覆盖整个赛季中段，又不会把上赛季末的比赛拉回来
+FORWARD_DAYS = 14        # 前瞻窗口：底部赛程卡要的两三场未赛
+RECENT_LIMIT = 3         # 版面「近期赛果」逐场列的场次数
+WD_ZH = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 
-def week_window(asof: date) -> tuple[date, date]:
-    """asof 所在的自然周：周一 ~ 周日（周一是一周的第一天）。"""
-    start = asof - timedelta(days=asof.weekday())
-    return start, start + timedelta(days=6)
+def report_window(asof: date, lookback_days: int = LOOKBACK_DAYS,
+                  forward_days: int = FORWARD_DAYS) -> tuple[date, date]:
+    """报告窗口：**回溯 lookback_days 到基准日，再前瞻 forward_days**。
+
+    与旧的 `week_window`（周一~周日）的区别是本函数**不按自然周对齐**——周几出报
+    都一样，周三出报也能拿到周一踢完的那场。"""
+    return asof - timedelta(days=lookback_days), asof + timedelta(days=forward_days)
 
 
-def iso_week_label(start: date) -> str:
-    year, week, _ = start.isocalendar()
+def iso_week_label(day: date) -> str:
+    year, week, _ = day.isocalendar()
     return f"{year}-W{week:02d}"
+
+
+def cn_date_label(day: date) -> str:
+    """「2026年12月5日 · 周五」——顶部日期行与要素（不用 `strftime('%A')`，它跟 locale 走）。"""
+    return f"{day.year}年{day.month}月{day.day}日 · {WD_ZH[day.weekday()]}"
 
 
 # ---------------------------------------------------------------- 队名匹配
@@ -171,7 +189,7 @@ def canon_club(name: str | None) -> str:
 
     实踩：同一场比赛在 UEFA 侧叫「Paris - Roma」，在联赛侧叫
     「Paris Saint-Germain - AS Roma」——原始队名不一样，按名字并不掉，
-    「本周已完赛 N 场」会多算一场。
+    「近期已完赛 N 场」会多算一场。
     """
     if not name:
         return ""
@@ -197,7 +215,7 @@ def _self_names(team: dict | None) -> set[str]:
 def dedupe_candidates(cands: list[dict], team: dict | None = None) -> list[dict]:
     """同一场比赛从**多个面**拿到时合并成一条。
 
-    ⚠️ 不去重，「本周已完赛 N 场」会把同一场数两遍——那是**假数字**，
+    ⚠️ 不去重，「近期已完赛 N 场」会把同一场数两遍——那是**假数字**，
     而且会印在版面上（实踩：西甲的俱乐部页 + 联赛总表是同一场，
     巴萨那周因此报 3 场、巴黎报 5 场，实际各只有 2 场）。
 
@@ -241,10 +259,14 @@ def dedupe_candidates(cands: list[dict], team: dict | None = None) -> list[dict]
 # ---------------------------------------------------------------- UEFA 适配器
 
 
-def uefa_list_url(start: date, end: date, competition_id: str = "1") -> str:
+UEFA_PAGE = 100   # 列表接口单页上限（服务端固定）
+
+
+def uefa_list_url(start: date, end: date, competition_id: str = "1",
+                  offset: int = 0) -> str:
     return (f"{UEFA_BASE}?competitionId={competition_id}"
             f"&fromDate={start.isoformat()}&toDate={end.isoformat()}"
-            f"&limit=100&offset=0")
+            f"&limit={UEFA_PAGE}&offset={offset}")
 
 
 def uefa_matches_to_candidates(matches: list[dict], source_url: str) -> list[dict]:
@@ -288,19 +310,38 @@ def uefa_matches_to_candidates(matches: list[dict], source_url: str) -> list[dic
     return out
 
 
-def gather_uefa_candidates(start: date, end: date) -> tuple[list[dict], list[dict]]:
-    """欧冠列表接口（每个 run 只抓一次，全队共用）。"""
-    url = uefa_list_url(start, end)
-    report = {"kind": "uefa_list", "url": url}
+def gather_uefa_candidates(start: date, end: date,
+                           max_pages: int = 6) -> tuple[list[dict], list[dict]]:
+    """欧冠列表接口（每个 run 只抓一次，全队共用）。
+
+    **要翻页**：滚动窗口默认 120 天，欧冠一周 8 场上下，一页 100 条装不下——
+    不翻页就会在窗口后段静默截断（截断了看不出来：页面照样 200、条数照样是整数），
+    于是「最近一场」可能指向更早的一场。翻到某页不满 `UEFA_PAGE` 条为止。"""
+    first_url = uefa_list_url(start, end)
+    report = {"kind": "uefa_list", "url": first_url, "pages": 0}
+    all_rows: list[dict] = []
+    seen: set = set()
     try:
-        data = fetch_json(url)
+        for page in range(max_pages):
+            data = fetch_json(uefa_list_url(start, end, offset=page * UEFA_PAGE))
+            if not isinstance(data, list):
+                if page == 0:
+                    report.update({"ok": False, "error": "UEFA 列表接口返回的不是数组"})
+                    return [], [report]
+                break
+            report["pages"] = page + 1
+            for m in data:
+                mid = str(m.get("id") or m.get("matchId") or "")
+                if mid and mid in seen:
+                    continue
+                seen.add(mid)
+                all_rows.append(m)
+            if len(data) < UEFA_PAGE:
+                break
     except UefaError as exc:
         report.update({"ok": False, "error": str(exc)})
         return [], [report]
-    if not isinstance(data, list):
-        report.update({"ok": False, "error": "UEFA 列表接口返回的不是数组"})
-        return [], [report]
-    cands = uefa_matches_to_candidates(data, url)
+    cands = uefa_matches_to_candidates(all_rows, first_url)
     report.update({"ok": True, "candidates": len(cands),
                    "note": "接口只对 competitionId=1（欧冠）有数据；欧联场次不在这里"})
     return cands, [report]
@@ -527,42 +568,67 @@ def _sort_key(cand: dict) -> tuple:
 
 
 def assemble_report(asof: date, start: date, end: date, per_team: dict,
-                     teams: dict, leagues: dict, default_lineup: dict) -> dict:
-    """把各队候选装成本周报告（**纯函数**：不联网，可离线自检）。"""
+                     teams: dict, leagues: dict, default_lineup: dict,
+                     recent_limit: int = RECENT_LIMIT,
+                     lookback_days: int = LOOKBACK_DAYS,
+                     forward_days: int = FORWARD_DAYS) -> dict:
+    """把各队候选装成报告（**纯函数**：不联网，可离线自检）。
+
+    选取口径：**截至 asof 的最近一场已完赛**（跨周、跨赛事，不按自然周截断）。
+    日期晚于 asof 的候选即便标了 finished 也不进头条——那是「还没发生的比赛」，
+    只有赛程面错标才会出现（反向验证见 selftest）。"""
     report: dict = {
         "asof": asof.isoformat(),
-        "week": {
+        "window": {
+            "asof": asof.isoformat(),
             "start": start.isoformat(),
             "end": end.isoformat(),
-            "iso_week": iso_week_label(start),
-            "weekday_start": "Monday",
-            "weekday_end": "Sunday",
+            "lookback_days": lookback_days,
+            "forward_days": forward_days,
+            "iso_week": iso_week_label(asof),
+            "label": f"截至 {asof.month:02d}.{asof.day:02d}",
+            "issue_date": cn_date_label(asof),
         },
-        "scope": "finished_matches_in_week",
+        "scope": "latest_finished_match",
         "default_lineup": default_lineup,
         "teams": {},
     }
     for key, raw in per_team.items():
         team = teams.get(key, {})
         cands = [c for c in raw.get("candidates", []) if _in_window(c, start, end)]
-        finished = [c for c in cands if c.get("finished")]
-        scheduled = [c for c in cands if not c.get("finished")]
+        finished = [c for c in cands
+                    if c.get("finished") and (c.get("date") or "") <= asof.isoformat()]
+        scheduled = [c for c in cands
+                     if not c.get("finished") and (c.get("date") or "") >= asof.isoformat()]
         selection = None
+        recent: list[dict] = []
         alternatives: list[dict] = []
         if finished:
             ordered = sorted(finished, key=_sort_key)
             selection = ordered[-1]
+            recent = list(reversed(ordered))[:max(1, recent_limit)]
             alternatives = [
                 {"match_id": c.get("match_id"), "date": c.get("date"),
                  "kickoff": c.get("kickoff"), "score": c.get("score"),
                  "competition": c.get("competition"),
-                 "why_not": "同周更早开球"}
-                for c in ordered[:-1]
+                 "why_not": "比头条更早开球"}
+                for c in list(reversed(ordered[:-1]))[:5]
             ]
-        basis = _selection_basis(selection, finished, scheduled, raw.get("gaps") or [])
+        # 赛程面上「日期已过、却没有比分」的候选 = 这个面没刷新（实踩：英超的赛季
+        # 赛程面把今天/上周的场次仍列为未赛）。它不改变头条（我们不猜比分），但必须
+        # 记成缺口——否则版面会拿十天前的比赛冒充「最近一场」而看不出来。
+        stale = [c for c in cands
+                 if not c.get("finished") and (c.get("date") or "") < asof.isoformat()]
+        gaps_out = list(raw.get("gaps") or [])
+        if stale:
+            gaps_out.append(
+                f"{team.get('zh')}：{len(stale)} 场已过日期的候选没有比分"
+                f"（赛程面未刷新，最早 {stale[0].get('date')}）——"
+                "最近一场可能更晚，需人工核对或走 --supplement")
+        basis = _selection_basis(selection, finished, scheduled, gaps_out)
         status = "found" if selection else (
-            "none_this_week" if (cands or raw.get("surfaces")) else "data_gap")
-        if not selection and raw.get("gaps"):
+            "no_finished" if (cands or raw.get("surfaces")) else "data_gap")
+        if not selection and gaps_out:
             status = "data_gap"
         report["teams"][key] = {
             "team_zh": team.get("zh"),
@@ -572,18 +638,23 @@ def assemble_report(asof: date, start: date, end: date, per_team: dict,
             "scheduled_count": len(scheduled),
             "candidates": cands,
             "selection": selection,
+            "recent": recent,
             "selection_basis": basis,
             "alternatives": alternatives,
             "surfaces": raw.get("surfaces", []),
-            "gaps": raw.get("gaps", []),
+            "gaps": gaps_out,
         }
     report["notes"] = [
-        "本周口径 = asof 所在自然周（周一~周日）；与「当前赛季最新一场」不是一回事——"
-        "后者取赛季内最近的一场（不限本周），由 resolve_match.py 出。",
-        "选取依据：本周内已完赛的场次按开球时间取最晚的一场；同周更早开球的记进 alternatives。",
-        "俱乐部官网赛程面只列未赛场次——它能回答「本周有没有比赛」，答不了「已完赛吗」。",
+        "口径 = 截至 asof 的最近一场已完赛（滚动窗口，不按自然周截断）："
+        "头条第 1 场取窗口内最晚的一场，recent 取最近 N 场，"
+        "赛程卡只吃 asof 之后的未赛场次。",
+        "回溯窗口由 --lookback-days 决定（默认 120 天）——它的作用只是**限制抓取范围**，"
+        "不是「这支队必须在这个窗口里有比赛」；窗口内没有已完赛就如实报 no_finished。",
+        "俱乐部官网赛程面只列未赛场次——它能回答「接下来有没有比赛」，答不了「上一场踢完没有」。",
+        "补录（--supplement）只收官方源事实且必须带 source_url："
+        "意甲联赛面抓不动 / 欧联 id 无法发现时用它补漏，不补数字。",
         "欧联（UEL）比赛 id 在本环境无法通过 UEFA 列表接口发现（competitionId≠1 无数据），"
-        "欧联场次只能靠俱乐部官网赛程面 / 官方频道视频标题反查——本报告不假装能列全。",
+        "欧联场次只能靠俱乐部官网赛程面 / 官方赛报页反查——本报告不假装能列全。",
     ]
     return report
 
@@ -591,26 +662,86 @@ def assemble_report(asof: date, start: date, end: date, per_team: dict,
 def _selection_basis(selection: dict | None, finished: list[dict],
                      scheduled: list[dict], gaps: list[str]) -> str:
     if selection:
-        base = (f"本周已完赛 {len(finished)} 场，按开球时间取最晚的一场："
+        base = (f"窗口内已完赛 {len(finished)} 场，取最晚的一场："
                 f"{selection.get('date')} {selection.get('competition') or ''} "
                 f"{selection.get('score') or ''}（{selection.get('match_id') or selection.get('url') or ''}）")
         return base.strip()
     if finished:
-        return "本周有已完赛场次但没有可排序的（缺开球时间）——需要人工核对。"
+        return "窗口内有已完赛场次但没有可排序的（缺日期）——需要人工核对。"
     if scheduled:
-        return (f"本周候选 {len(scheduled)} 场**均未完赛**（赛程面只列未赛场次）；"
-                "本周无已完赛比赛。")
+        return (f"窗口内候选 {len(scheduled)} 场**均未完赛**（赛程面只列未赛场次）；"
+                "近期无已完赛比赛。")
     if gaps:
-        return "本周无结论：数据面缺口（见 gaps）——不冒充「本周无已完赛」。"
-    return "本周无已完赛比赛，且没有候选场次可供核对。"
+        return "窗口内无结论：数据面缺口（见 gaps）——不冒充「近期无已完赛」。"
+    return "窗口内无已完赛比赛，且没有候选场次可供核对。"
 
 
 # ---------------------------------------------------------------- 主流程
 
 
-def collect(asof: date, keys: list[str], teams: dict, leagues: dict) -> dict:
+def load_supplement(path: Path | None, keys: list[str]) -> dict[str, list[dict]]:
+    """人工补录的**官方事实**（`--supplement`）：只在数据面答不出来时补漏。
+
+    为什么允许补：意甲联赛面在本环境抓不动、欧联比赛 id 又无法通过 UEFA 列表接口发现，
+    这两块缺口靠自动路径永远填不上；而俱乐部官网赛报是**官方源**，事实就在上面。
+    补录不是「编」——每个候选必须带 `source_url`，落进报告里可逐条回查。
+
+    形状（两种都收）：
+        {"teams": {"milan": {"candidates": [...]}}}   或   {"milan": [...]}
+    每个候选必须有 home / away / date / source_url / finished，缺一个就是**输入错误**
+    （退出码 2），不静默补半条。
+    """
+    if path is None:
+        return {}
+    if not path.exists():
+        raise ResolveInputError(f"补录文件不存在：{path}")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ResolveInputError(f"补录文件不是 JSON：{exc}") from exc
+    table = raw.get("teams") if isinstance(raw, dict) and "teams" in raw else raw
+    if not isinstance(table, dict):
+        raise ResolveInputError("补录文件顶层必须是球队→候选的对象")
+    out: dict[str, list[dict]] = {}
+    for key, entry in table.items():
+        if key not in keys:
+            continue
+        cands = entry.get("candidates") if isinstance(entry, dict) else entry
+        if not isinstance(cands, list):
+            raise ResolveInputError(f"补录 {key}：候选必须是数组")
+        cleaned = []
+        for c in cands:
+            missing = [f for f in ("home", "away", "date", "source_url", "finished")
+                       if not c.get(f)]
+            if missing:
+                raise ResolveInputError(
+                    f"补录 {key} 的候选缺 {missing}——补录只收完整事实，不补半条")
+            c = dict(c)
+            c.setdefault("source_kind", "manual_official")
+            c.setdefault("competition_code", None)
+            c.setdefault("home_zh", None)
+            c.setdefault("away_zh", None)
+            c.setdefault("round", None)
+            c.setdefault("venue", None)
+            c.setdefault("kickoff", None)
+            c.setdefault("match_id", None)
+            c.setdefault("url", c.get("source_url"))
+            cleaned.append(c)
+        if cleaned:
+            out[key] = cleaned
+    return out
+
+
+class ResolveInputError(Exception):
+    """补录文件 / 参数不合法 → 退出码 2（输入错误，不是数据缺口）。"""
+
+
+def collect(asof: date, keys: list[str], teams: dict, leagues: dict,
+            start: date | None = None, end: date | None = None,
+            supplement: dict[str, list[dict]] | None = None) -> dict:
     """真抓：各队候选 + 数据面报告。"""
-    start, end = week_window(asof)
+    if start is None or end is None:
+        start, end = report_window(asof)
     uefa_cands, uefa_reports = gather_uefa_candidates(start, end)
     per_team: dict = {}
     for key in keys:
@@ -630,7 +761,7 @@ def collect(asof: date, keys: list[str], teams: dict, leagues: dict) -> dict:
             lg_cands, lg_reports = gather_league_candidates(lg_key, lg, team, asof)
             # ⚠️ **必须按队过滤**：联赛适配器的 URL 有时是**整联赛**的结果面
             #（如 laliga.com/laliga-easports/results），不过滤会把别队的比赛
-            # 当成这支队本周的赛程——版面直接写错事实。
+            # 当成这支队近期的赛程——版面直接写错事实。
             lg_cands = filter_team_candidates(lg_cands, team)
             lg_cands, dropped = split_complete(lg_cands)
             incomplete.extend(dropped)
@@ -647,7 +778,7 @@ def collect(asof: date, keys: list[str], teams: dict, leagues: dict) -> dict:
         cands.extend(club_cands)
         surfaces.extend(club_reports)
         if club_cands and not any(c.get("finished") for c in club_cands):
-            gaps.append("俱乐部官网赛程面只列未赛场次：本周的场次是否已完赛，"
+            gaps.append("俱乐部官网赛程面只列未赛场次：近期的场次是否已完赛，"
                         "要以联赛 / UEFA 官方接口或官方赛报页为准。")
         if incomplete:
             gaps.append(
@@ -657,8 +788,19 @@ def collect(asof: date, keys: list[str], teams: dict, leagues: dict) -> dict:
                             for c in incomplete[:3]))
         if not mine and not any(c.get("finished") for c in cands):
             gaps.append("UEFA 列表接口本环境只对 competitionId=1（欧冠）有数据；"
-                        "该队本周若有欧联（UEL）场次，此处无法发现——"
+                        "该队近期若有欧联（UEL）场次，此处无法发现——"
                         "欧联 id 需另寻发现路径（俱乐部官网赛程面 / 官方频道视频标题反查）。")
+        sup = (supplement or {}).get(key) or []
+        if sup:
+            cands.extend(sup)
+            surfaces.append({
+                "kind": "manual_official",
+                "url": sup[0].get("source_url"),
+                "ok": True,
+                "candidates": len(sup),
+                "note": "人工补录的官方事实（联赛面 / 欧联发现路径缺失时用）",
+            })
+            gaps = [g for g in gaps if "UEFA 列表接口" not in g]
         per_team[key] = {"candidates": dedupe_candidates(cands, team),
                          "surfaces": surfaces, "gaps": gaps}
     return per_team
@@ -674,15 +816,18 @@ def selftest() -> int:
 
     teams, default_lineup, leagues = load_registry_full()
 
-    # 1) 周窗口 = 周一~周日
-    start, end = week_window(date(2026, 11, 7))
-    check("周窗口：2026-11-07 → 11-02(周一)~11-08(周日)",
-          start == date(2026, 11, 2) and end == date(2026, 11, 8),
+    # 1) 滚动窗口 = asof-120 ~ asof+14（不按自然周对齐）
+    asof = date(2026, 11, 7)
+    start, end = report_window(asof)
+    check("滚动窗口：2026-11-07 → 07-10 ~ 11-21（回溯 120 / 前瞻 14）",
+          start == date(2026, 7, 10) and end == date(2026, 11, 21),
           f"{start}~{end}")
-    check("ISO 周编号", iso_week_label(start) == "2026-W45", iso_week_label(start))
-    s2, e2 = week_window(date(2026, 11, 2))
-    check("周一当天的周窗口起点是自己",
-          s2 == date(2026, 11, 2) and e2 == date(2026, 11, 8), f"{s2}~{e2}")
+    check("ISO 周编号按基准日算", iso_week_label(asof) == "2026-W45", iso_week_label(asof))
+    s2, e2 = report_window(date(2026, 11, 2))
+    check("换一天出报窗口跟着平移（不对齐周一）",
+          s2 == date(2026, 7, 5) and e2 == date(2026, 11, 16), f"{s2}~{e2}")
+    check("日期行中文（不用 locale）", cn_date_label(date(2026, 12, 5)) == "2026年12月5日 · 周六",
+          cn_date_label(date(2026, 12, 5)))
 
     # 2) UEFA 列表夹具
     list_fix = FIXTURES / "pages" / "uefa-ucl-md4-list.json"
@@ -717,7 +862,7 @@ def selftest() -> int:
 
     # 3b) 联赛赛程面必须按队过滤——整联赛结果面混进来是真实踩过的坑
     # （laliga 适配器有一面是整联赛 results 面，不过滤就把别队的比赛
-    #   当成这支队本周的赛程，版面直接写错事实）。
+    #   当成这支队近期的赛程，版面直接写错事实）。
     league_raw = [
         {"date": "2026-11-29", "home": "RC Deportivo", "away": "FC Barcelona",
          "score": "1-5", "finished": True, "match_id": "14"},
@@ -743,7 +888,7 @@ def selftest() -> int:
     check("缺一方的候选一律进残缺桶、不入版面",
           len(ok3) == 0 and len(bad3) == 2, f"ok={len(ok3)} bad={len(bad3)}")
 
-    # 3c) 同一场从两个面拿到 → 合并成一条（不然「本周已完赛 N 场」是假数字）
+    # 3c) 同一场从两个面拿到 → 合并成一条（不然「近期已完赛 N 场」是假数字）
     two_faces = [
         {"date": "2026-11-29", "home": "RC Deportivo", "away": "FC Barcelona",
          "score": "1-5", "finished": True, "match_id": "14",
@@ -796,21 +941,23 @@ def selftest() -> int:
     }
     rep = assemble_report(date(2026, 11, 7), start, end, per_team, teams, leagues,
                           default_lineup)
-    check("报告给出周起止 + ISO 周",
-          rep["week"]["start"] == "2026-11-02" and rep["week"]["end"] == "2026-11-08"
-          and rep["week"]["iso_week"] == "2026-W45")
-    check("巴萨本周 1 场已完赛（欧冠 MD4）",
+    check("报告给出窗口起止 + ISO 周 + 日期行",
+          rep["window"]["start"] == "2026-07-10" and rep["window"]["end"] == "2026-11-21"
+          and rep["window"]["iso_week"] == "2026-W45"
+          and rep["window"]["issue_date"] == "2026年11月7日 · 周六",
+          str(rep["window"]))
+    check("巴萨窗口内 1 场已完赛（欧冠 MD4）",
           rep["teams"]["barcelona"]["finished_count"] == 1
           and rep["teams"]["barcelona"]["selection"]["match_id"] == "2049607",
           str(rep["teams"]["barcelona"]["selection_basis"]))
-    check("利物浦本周 1 场已完赛（客负 2-3）",
+    check("利物浦窗口内 1 场已完赛（客负 2-3）",
           rep["teams"]["liverpool"]["finished_count"] == 1
           and rep["teams"]["liverpool"]["selection"]["score"] == "3-2")
-    check("选取依据写明「本周已完赛 N 场 + 取最晚开球」",
-          "本周已完赛 1 场" in rep["teams"]["barcelona"]["selection_basis"]
+    check("选取依据写明「窗口内已完赛 N 场 + 取最晚一场」",
+          "窗口内已完赛 1 场" in rep["teams"]["barcelona"]["selection_basis"]
           and "最晚" in rep["teams"]["barcelona"]["selection_basis"],
           rep["teams"]["barcelona"]["selection_basis"])
-    check("无数据的队伍报 data_gap，不冒充「本周无已完赛」",
+    check("无数据的队伍报 data_gap，不冒充「近期无已完赛」",
           rep["teams"]["milan"]["status"] == "data_gap"
           and "缺口" in rep["teams"]["milan"]["selection_basis"],
           rep["teams"]["milan"]["selection_basis"])
@@ -819,7 +966,7 @@ def selftest() -> int:
           and "inter" not in default_lineup.values(),
           str(default_lineup))
 
-    # 5) 同周多场 → 取最晚开球，其余进 alternatives
+    # 5) 多场 → 取最晚一场，其余进 alternatives
     multi = {
         "barcelona": {
             "candidates": filter_team_candidates([
@@ -830,12 +977,105 @@ def selftest() -> int:
         }
     }
     rep2 = assemble_report(date(2026, 11, 7), start, end, multi, teams, leagues, default_lineup)
-    check("同周多场：取最晚开球的一场",
+    check("多场：取最晚开球的一场",
           rep2["teams"]["barcelona"]["selection"]["match_id"] == "B",
           str(rep2["teams"]["barcelona"]["selection"]["match_id"]))
-    check("同周更早开球的那场进 alternatives 并写明原因",
+    check("更早开球的那场进 alternatives 并写明原因",
           len(rep2["teams"]["barcelona"]["alternatives"]) == 1
-          and rep2["teams"]["barcelona"]["alternatives"][0]["why_not"] == "同周更早开球")
+          and rep2["teams"]["barcelona"]["alternatives"][0]["why_not"] == "比头条更早开球")
+
+    # 5b) **跨周不截断**（本次改动的核心理由）：周一/周二出报时，上一周踢完的那场
+    #     在旧口径里会被自然周切掉——现在必须照常选出来。
+    across = {
+        "barcelona": {
+            "candidates": filter_team_candidates([
+                dict(barca, match_id="OLD", date="2026-10-28", kickoff=None),
+                dict(barca, match_id="PREV", date="2026-11-06", kickoff=None),
+            ], teams["barcelona"]),
+            "surfaces": [], "gaps": [],
+        }
+    }
+    rep_across = assemble_report(date(2026, 11, 9), *report_window(date(2026, 11, 9)),
+                                 across, teams, leagues, default_lineup)
+    check("跨周：上周五（11-06）那场照常当头条，不被周一截断",
+          rep_across["teams"]["barcelona"]["selection"]["match_id"] == "PREV",
+          str(rep_across["teams"]["barcelona"]["selection"]["match_id"]))
+    check("跨周：recent 按时间倒序，最老的排最后",
+          [m["match_id"] for m in rep_across["teams"]["barcelona"]["recent"]]
+          == ["PREV", "OLD"],
+          str([m["match_id"] for m in rep_across["teams"]["barcelona"]["recent"]]))
+
+    # 5c) 反向验证：日期晚于 asof 的「已完赛」不许当头条（赛程面错标 / 未来场次）
+    future = {
+        "barcelona": {
+            "candidates": filter_team_candidates([
+                dict(barca, match_id="PAST", date="2026-11-03", kickoff=None),
+                dict(barca, match_id="FUTURE", date="2026-11-10", kickoff=None),
+            ], teams["barcelona"]),
+            "surfaces": [], "gaps": [],
+        }
+    }
+    rep_future = assemble_report(date(2026, 11, 7), *report_window(date(2026, 11, 7)),
+                                 future, teams, leagues, default_lineup)
+    check("asof 之后标成已完赛的场次不进头条（头条仍是 11-03）",
+          rep_future["teams"]["barcelona"]["selection"]["match_id"] == "PAST",
+          str(rep_future["teams"]["barcelona"]["selection"]["match_id"]))
+
+    # 5d) 反向验证：早于回溯窗口的候选被剔除（窗口是抓取范围，不是无限回溯）
+    old_one = {
+        "barcelona": {
+            "candidates": filter_team_candidates([
+                dict(barca, match_id="TOO_OLD", date="2026-07-01", kickoff=None),
+            ], teams["barcelona"]),
+            # surfaces 给了东西 = 数据面答过话，所以结论是「窗口内没有」而不是「没取到」
+            "surfaces": [{"kind": "uefa_list", "ok": True}], "gaps": [],
+        }
+    }
+    rep_old = assemble_report(date(2026, 11, 7), *report_window(date(2026, 11, 7)),
+                              old_one, teams, leagues, default_lineup)
+    check("早于回溯窗口的场次不算（no_finished，不冒充已选）",
+          rep_old["teams"]["barcelona"]["status"] == "no_finished"
+          and rep_old["teams"]["barcelona"]["selection"] is None,
+          rep_old["teams"]["barcelona"]["status"])
+
+    # 5d2) 赛程面没刷新：日期已过却没比分的候选 → 记缺口，但不冒充已完赛
+    stale_one = {
+        "barcelona": {
+            "candidates": filter_team_candidates([
+                dict(barca, match_id="DONE", date="2026-11-03", kickoff=None),
+                {"date": "2026-11-05", "home": "Barcelona", "away": "Sevilla",
+                 "score": None, "finished": False, "competition": "LaLiga"},
+            ], teams["barcelona"]),
+            "surfaces": [{"kind": "league_fixtures", "ok": True}], "gaps": [],
+        }
+    }
+    rep_stale = assemble_report(date(2026, 11, 7), *report_window(date(2026, 11, 7)),
+                                stale_one, teams, leagues, default_lineup)
+    st_team = rep_stale["teams"]["barcelona"]
+    check("过期未赛候选：头条仍是已完赛那场（不拿未赛充数）",
+          st_team["selection"]["match_id"] == "DONE",
+          str(st_team["selection"] and st_team["selection"].get("match_id")))
+    check("过期未赛候选：记进 gaps（赛程面没刷新，需人工核对）",
+          any("已过日期" in g for g in st_team["gaps"]), str(st_team["gaps"]))
+
+    # 5e) recent 上限可配
+    many = {
+        "barcelona": {
+            "candidates": filter_team_candidates([
+                dict(barca, match_id=f"M{i}", date=f"2026-11-0{i}", kickoff=None)
+                for i in range(1, 6)
+            ], teams["barcelona"]),
+            "surfaces": [], "gaps": [],
+        }
+    }
+    rep_many = assemble_report(date(2026, 11, 7), *report_window(date(2026, 11, 7)),
+                               many, teams, leagues, default_lineup, recent_limit=2)
+    check("recent 条数按 --recent 截断（要 2 条给 2 条）",
+          len(rep_many["teams"]["barcelona"]["recent"]) == 2,
+          str(len(rep_many["teams"]["barcelona"]["recent"])))
+    check("recent 第 1 条 = 头条",
+          rep_many["teams"]["barcelona"]["recent"][0]["match_id"]
+          == rep_many["teams"]["barcelona"]["selection"]["match_id"])
 
     # 6) 俱乐部官网兜底：Next Games 块
     club_fix = FIXTURES / "pages" / "acmilan-schedule-next-games.md"
@@ -857,6 +1097,35 @@ def selftest() -> int:
                   side_for(c, teams["milan"]) in ("home", "away"),
                   str(side_for(c, teams["milan"])))
 
+    # 6b) 补录（--supplement）：只收带 source_url 的完整事实，缺一个就是输入错误
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        ok_file = Path(td) / "ok.json"
+        ok_file.write_text(json.dumps({"teams": {"milan": {"candidates": [{
+            "date": "2026-11-30", "home": "Cagliari", "away": "AC Milan",
+            "score": "0-2", "competition": "Serie A", "round": "Matchday 13",
+            "finished": True,
+            "source_url": "https://www.acmilan.com/en/news/articles/x"}]}}},
+            ensure_ascii=False), encoding="utf-8")
+        sup = load_supplement(ok_file, ["milan"])
+        check("补录：好数据放行（1 条 / 默认 source_kind=manual_official）",
+              len(sup.get("milan", [])) == 1
+              and sup["milan"][0]["source_kind"] == "manual_official",
+              str(sup)[:160])
+
+        bad_file = Path(td) / "bad.json"
+        bad_file.write_text(json.dumps({"milan": [{
+            "date": "2026-11-30", "home": "Cagliari", "away": "AC Milan",
+            "score": "0-2", "finished": True}]}, ensure_ascii=False), encoding="utf-8")
+        try:
+            load_supplement(bad_file, ["milan"])
+            check("补录缺 source_url 必须报输入错误", False, "没抛异常")
+        except ResolveInputError:
+            check("补录缺 source_url 必须报输入错误", True)
+
+        other = load_supplement(ok_file, ["psg"])
+        check("补录只认目标队（别的队的条目忽略）", other == {}, str(other))
+
     # 7) 短日期解析
     check("短日期 'Sun. Nov 8th' → 2026-11-08",
           parse_short_date("Sun. Nov 8th", date(2026, 11, 7)) == "2026-11-08",
@@ -872,9 +1141,18 @@ def selftest() -> int:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(description="league-weekly-report「本周已完赛」周口径解析器")
+    ap = argparse.ArgumentParser(
+        description="league-weekly-report「最近一场已完赛」解析器（滚动窗口，不按自然周截断）")
     ap.add_argument("--asof", help="基准日 YYYY-MM-DD（默认今天）")
     ap.add_argument("--teams", help="逗号分隔的球队 key（默认 = teams.json 的 default_lineup）")
+    ap.add_argument("--recent", type=int, default=RECENT_LIMIT,
+                    help=f"近期赛果列几场（默认 {RECENT_LIMIT}）")
+    ap.add_argument("--lookback-days", type=int, default=LOOKBACK_DAYS,
+                    help=f"回溯窗口天数（默认 {LOOKBACK_DAYS}）")
+    ap.add_argument("--forward-days", type=int, default=FORWARD_DAYS,
+                    help=f"前瞻窗口天数，只用于赛程卡（默认 {FORWARD_DAYS}）")
+    ap.add_argument("--supplement",
+                    help="人工补录的官方事实 JSON（意甲面 / 欧联发现路径缺失时用）")
     ap.add_argument("--out", help="报告输出路径（默认打到 stdout）")
     ap.add_argument("--selftest", action="store_true", help="离线跑夹具（不联网）")
     args = ap.parse_args(argv)
@@ -895,13 +1173,26 @@ def main(argv: list[str]) -> int:
     else:
         keys = sorted(set(default_lineup.values()))
 
-    start, end = week_window(asof)
-    per_team = collect(asof, keys, teams, leagues)
-    report = assemble_report(asof, start, end, per_team, teams, leagues, default_lineup)
+    if args.recent < 1 or args.lookback_days < 1 or args.forward_days < 0:
+        print("--recent ≥ 1、--lookback-days ≥ 1、--forward-days ≥ 0", file=sys.stderr)
+        return 2
+
+    try:
+        supplement = load_supplement(Path(args.supplement) if args.supplement else None, keys)
+    except ResolveInputError as exc:
+        print(f"补录文件不合法：{exc}", file=sys.stderr)
+        return 2
+
+    start, end = report_window(asof, args.lookback_days, args.forward_days)
+    per_team = collect(asof, keys, teams, leagues, start, end, supplement)
+    report = assemble_report(asof, start, end, per_team, teams, leagues, default_lineup,
+                             recent_limit=args.recent,
+                             lookback_days=args.lookback_days,
+                             forward_days=args.forward_days)
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
-        print(f"本周报告 → {args.out}")
+        print(f"报告 → {args.out}")
     else:
         print(text)
     return 1 if any(t["status"] == "data_gap" for t in report["teams"].values()) else 0

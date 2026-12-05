@@ -44,8 +44,23 @@ export async function fetchAll(sources = SOURCES, opts = {}) {
   return { items, sourceReports, since: since.toISOString(), now: new Date(now).toISOString() }
 }
 
+/**
+ * 抓一个信源（带一次重试）。
+ *
+ * 2026-12-05 周报实测：29 家信源里 3 家报「fetch failed」（Microsoft Research /
+ * The Verge / SemiAnalysis），同一时刻手工 curl 是通的——瞬时网络失败，不是源站没了。
+ * 不重试的代价是整期少三家，而版面上只会显示「失败」，读者看到的是残缺。
+ * **只重试一次**：连试两次不收敛就是真坏了，继续重试只会把跑批拖长。
+ */
+async function fetchOne(source, opts) {
+  const first = await fetchOneOnce(source, opts)
+  if (first.ok) return first
+  await new Promise((r) => setTimeout(r, 800))
+  return fetchOneOnce(source, opts)
+}
+
 /** 抓一个信源。失败返回 { ok:false, error }，不抛。 */
-async function fetchOne(source, { windowHours, now, fetcher }) {
+async function fetchOneOnce(source, { windowHours, now, fetcher }) {
   try {
     // **每个信源可以有自己的时间窗**（source.windowHours，默认用全局的）。
     // 原因：不同信源的更新节奏差一个数量级——

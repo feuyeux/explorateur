@@ -8,7 +8,7 @@
 
 | 输入 | 来自 | 供给什么 |
 |---|---|---|
-| `week.json` | `resolve_week.py` | 本周已完赛比赛（日期 / 对阵 / 比分 / 赛事 / 来源） |
+| `week.json` | `resolve_week.py` | 截至基准日的**最近一场已完赛** + 近期 N 场（日期 / 对阵 / 比分 / 赛事 / 来源） |
 | `standings.json` | `standings.py` | 五联赛积分榜（名次 / 积分 / 场次 / 来源 / 降级标记） |
 | `teams.json` + `leagues.json` | 注册表 | 队名 / 队色 / 报头 / 联赛标签 |
 
@@ -16,7 +16,7 @@
 
 ```
 {
-  "week": {"start": "...", "end": "...", "label": "11.23 — 11.30", "issue_date": "..."},
+  "window": {"asof": "...", "start": "...", "end": "...", "label": "截至 12.05", "issue_date": "..."},
   "pages": [
     {"kind": "team", "page_no": 1, "team": "milan", "bg": "#FB090B", ...},
     ...
@@ -27,7 +27,7 @@
 }
 ```
 
-**缺口是数据，不是失败**：某队本周无已完赛、某联赛积分榜降级——都写进
+**缺口是数据，不是失败**：某队近期无已完赛、某联赛积分榜降级——都写进
 `gaps` 与页面的 `degraded` 标记，**不许用占位数字假装有**。
 
 用法：
@@ -143,6 +143,19 @@ def fmt_issue_date(d: date) -> str:
     return f"{d.year}年{d.month}月{d.day}日 · {fmt_weekday(d)}"
 
 
+def fmt_kickoff(raw) -> str | None:
+    """开球时间统一成 `20:45`：UEFA 侧给的是 ISO 时刻（`2026-12-09T20:00:00Z`），
+    直接印进 40px 的比分位会变成一串日期——赛程卡那一格要的是钟点。"""
+    if not raw:
+        return None
+    text = str(raw).strip()
+    m = re.search(r"T(\d{2}:\d{2})", text)
+    if m:
+        return m.group(1)
+    m = re.match(r"^(\d{1,2}:\d{2})", text)
+    return m.group(1) if m else None
+
+
 def score_of(match: dict) -> tuple[int | None, int | None]:
     """从 `2-4` 形态的比分里拆出两数。"""
     raw = (match.get("score") or "").strip()
@@ -186,6 +199,23 @@ def result_phrase(match: dict, team: dict) -> str | None:
     return {"home": "主", "away": "客"}[side] + res
 
 
+def _record(recent: list[dict]) -> str:
+    """`2 胜 1 平` / `1 胜 2 负`——按**已列出的**近期场次统计。
+
+    没有比分或认不出主客的场次不计入（宁可少算一场，也不把未知当平局）。"""
+    w = sum(1 for m in recent if m.get("result") == "胜")
+    d = sum(1 for m in recent if m.get("result") == "平")
+    l = sum(1 for m in recent if m.get("result") == "负")
+    parts = []
+    if w:
+        parts.append(f"{w} 胜")
+    if d:
+        parts.append(f"{d} 平")
+    if l:
+        parts.append(f"{l} 负")
+    return " ".join(parts) if parts else "赛果待核"
+
+
 def neighborhood(rows: list[dict], target_row: dict | None, span: int = 5) -> list[dict]:
     """目标队名次**附近**的几行（默认 5 行：上一行 + 自己 + 下面几行）。
 
@@ -222,24 +252,24 @@ def neighborhood(rows: list[dict], target_row: dict | None, span: int = 5) -> li
 
 def build_team_page(page_no: int, key: str, team: dict, league: dict,
                     week_team: dict, standings_league: dict | None,
-                    week: dict) -> tuple[dict, list[str]]:
+                    window: dict) -> tuple[dict, list[str]]:
     """组装一个队页。返回 (页面数据, 缺口列表)。"""
     gaps: list[str] = []
     page_meta = team.get("page") or {}
     brand = team.get("brand") or {}
-    # ⚠️ 真实踩过的坑：这一行必须在下面的 week_finished 循环之前赋值。
+    # ⚠️ 真实踩过的坑：这一行必须在下面的 recent_matches 循环之前赋值。
     # 该循环里 `c.get("competition") or league_zh` 只要某场 competition 字段
     # 为空就会求值到 league_zh——Python 一旦在函数体里任何位置给某个名字赋值，
     # 它整个函数内都是局部变量；原来 league_zh 的赋值语句写在循环后面几十行，
     # 这种情况下会直接 UnboundLocalError，而不是什么都不做或留白。
     league_zh = league.get("zh") or ""
 
-    # --- 本周比赛 ---
+    # --- 最近一场（头条）---
     selection = week_team.get("selection")
     matches: list[dict] = []
-    # ⚠️ 「本周没比赛」与「本周比赛没取到」是**两件事**，版面不能混写：
+    # ⚠️ 「近期没比赛」与「最近一场没取到」是**两件事**，版面不能混写：
     #   前者是事实（这周确实没踢），后者是缺口（官方面抓不动）。
-    # 混写的后果很具体：大字写「本周无已完赛」、正文写「本周赛果未取到」，
+    # 混写的后果很具体：大字写「近期无已完赛」、正文写「最近一场赛果未取到」，
     # 同一页自相矛盾——读者会以为这周真没比赛，而真相是数据没拿到。
     unavailable = (week_team.get("status") == "data_gap")
     if selection:
@@ -247,10 +277,15 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
     else:
         # 版面上写**人话**，不写机器状态码（`status=data_gap` 是给机器看的）
         if unavailable:
-            gaps.append(f"{team.get('zh')}：本周赛果未取到——官方赛程面本轮抓不动，"
+            gaps.append(f"{team.get('zh')}：最近一场赛果未取到——官方赛程面本轮抓不动，"
                         "本页留白，不填占位数字")
         else:
-            gaps.append(f"{team.get('zh')}：本周没有已完赛比赛")
+            gaps.append(f"{team.get('zh')}：近期没有已完赛比赛")
+
+    # 赛程面没刷新（日期已过却没比分）——补录/核对提示要上页面，不能只留在数据包里
+    for g in (week_team.get("gaps") or []):
+        if "已过日期" in g:
+            gaps.append(g)
 
     # --- 联赛名次 ---
     league_row = None
@@ -292,7 +327,7 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
             "round": cand.get("round"),
             "home": cand.get("home"),
             "away": cand.get("away"),
-            "kickoff": cand.get("kickoff"),
+            "kickoff": fmt_kickoff(cand.get("kickoff")),
             "result": None,
             "side": team_side(cand, team),
             "venue": cand.get("venue"),
@@ -317,9 +352,18 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
             "source": m.get("source_url") or m.get("source"),
         })
 
-    # --- 本周该队全部已完赛场次（版面左侧「本周赛果一览」）---
-    week_finished: list[dict] = []
-    for c in week_team.get("candidates", []):
+    # --- 近期赛果（版面左侧「近期赛果」逐场列）---
+    # 口径：最近 N 场已完赛（`resolve_week.py` 的 recent），**不是**自然周内的全部场次。
+    # 包是手工拼的（没有 recent 字段）时，从候选里按日期倒序兜底，仍然只取 N 场。
+    recent_src = week_team.get("recent")
+    if not isinstance(recent_src, list) or not recent_src:
+        recent_src = sorted(
+            [c for c in week_team.get("candidates", [])
+             if c.get("finished") and team_side(c, team)],
+            key=lambda c: (c.get("date") or "", c.get("kickoff") or ""),
+            reverse=True)[:3]
+    recent_matches: list[dict] = []
+    for c in recent_src:
         if not c.get("finished"):
             continue
         if team_side(c, team) is None:
@@ -327,14 +371,17 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
         if not ((c.get("home") or "").strip() and (c.get("away") or "").strip()):
             continue
         d = parse_iso_date(c.get("date") or "")
-        week_finished.append({
+        recent_matches.append({
+            "date": c.get("date"),
             "date_label": (f"{fmt_md(d)} {fmt_weekday(d)}" if d else (c.get("date") or "")),
             "competition": (c.get("competition") or league_zh),
             "matchup": f"{c.get('home')} — {c.get('away')}",
             "score": c.get("score"),
             "venue": clean_placeholder(c.get("venue")),
+            "result": result_label(c, team),
             "result_phrase": result_phrase(c, team),
         })
+    record = _record(recent_matches)
 
     # --- 名次条（参考图黑色信息条右两段）---
     league_pos = None
@@ -387,16 +434,17 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
     pts_txt = f"，{league_pts} 分（{league_pl} 场）" if league_pts is not None else ""
     total = (standings_league or {}).get("rows") or []
     total_txt = f"{len(total)} 队参赛的" if total else ""
+    asof_txt = window.get("label") or "截至本期"
     if m0:
-        body = (f"截至本周，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
-                f"{pts_txt}。本周已完赛 {len(week_finished)} 场，"
-                "逐场见下「本周赛果」。")
+        body = (f"{asof_txt}，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
+                f"{pts_txt}。近 {len(recent_matches)} 场 {record}；最近一场 {date_label} "
+                f"{m0.get('home')} {m0.get('score')} {m0.get('away')}。")
     elif unavailable:
-        body = (f"截至本周，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
-                f"{pts_txt}。本周赛果未取到——版面留白，不填占位数字。")
+        body = (f"{asof_txt}，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
+                f"{pts_txt}。最近一场赛果未取到——版面留白，不填占位数字。")
     else:
-        body = (f"截至本周，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
-                f"{pts_txt}。本周没有已完赛比赛。")
+        body = (f"{asof_txt}，{total_txt}{league_zh}中，{team.get('zh')}{pos_short}"
+                f"{pts_txt}。近期没有已完赛比赛。")
 
     # --- 一句话摘要（供别的队页「翻页看点」引用）---
     teaser_bits = [pos_txt]
@@ -409,12 +457,13 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
     # --- 选取说明 + 来源清单（版面底部的引语带与来源栏）---
     finished_count = week_team.get("finished_count")
     if m0:
-        n = finished_count if isinstance(finished_count, int) and finished_count > 0 else 1
-        selection_note = f"本周已完赛 {n} 场 · 取最晚开球的一场"
+        # 只报「取的是哪一场」。不要再挂「更早 N 场见近期赛果」——那句话在窄栏里
+        # 会把金句条撑成两行，底部赛程卡再把整栏顶上去，最后压住「翻页看点」。
+        selection_note = f"最近一场已完赛（{date_label}）"
     elif unavailable:
-        selection_note = "本周无可刊的官方赛果——数据缺口见下方缺口栏"
+        selection_note = "最近一场无可刊的官方赛果——数据缺口见下方缺口栏"
     else:
-        selection_note = "本周没有已完赛比赛"
+        selection_note = "近期没有已完赛比赛"
     sources: list[dict] = []
     if m0:
         u = m0.get("source_url") or m0.get("source")
@@ -438,9 +487,9 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
         "masthead_en": page_meta.get("masthead_en") or f"{team.get('en')} Weekly",
         "city_line": page_meta.get("city_line") or "",
         "badge_note": page_meta.get("badge_note") or "",
-        "week_label": week["label"],
-        "week_iso": week.get("iso_week") or "",
-        "issue_date": week["issue_date"],
+        "window_label": window["label"],
+        "asof_iso": window.get("asof") or "",
+        "issue_date": window["issue_date"],
         "headline": headline,
         "caption": caption,
         "body": body,
@@ -450,12 +499,13 @@ def build_team_page(page_no: int, key: str, team: dict, league: dict,
         "league_pos": league_pos,
         "league_pts": league_pts,
         "league_pl": league_pl,
-        "week_finished_count": week_team.get("finished_count"),
-        "week_scheduled_count": week_team.get("scheduled_count"),
+        "finished_count": week_team.get("finished_count"),
+        "scheduled_count": week_team.get("scheduled_count"),
+        "recent_record": record,
         "league_degraded": degraded,
         "league_source_kind": source_note,
         "standings_slice": slice_rows,
-        "week_finished": week_finished,
+        "recent_matches": recent_matches,
         "fixtures": finished_cards + upcoming,
         "degraded": bool(degraded) or not league_row or not selection,
         "gaps": list(gaps),
@@ -522,7 +572,7 @@ def build_standings_page(page_no: int, standings: dict, leagues: dict,
         "degraded": bool(b.get("degraded")),
     } for b in blocks]
     deg_leagues = [b["league_zh"] for b in blocks if b.get("degraded")]
-    teaser = "五联赛本周积分榜"
+    teaser = "五联赛最新积分榜"
     if deg_leagues:
         teaser += "｜" + "、".join(deg_leagues) + "为降级源"
     return {
@@ -533,7 +583,7 @@ def build_standings_page(page_no: int, standings: dict, leagues: dict,
         "bg": "#1A1A1A",
         "fg": "#F6F3EC",
         "accent": "#C8102E",
-        "week_label": None,
+        "window_label": None,
         "blocks": blocks,
         "summary": summary,
         "teaser": teaser,
@@ -549,17 +599,23 @@ def build(week: dict, standings: dict, raw_teams: dict, teams: dict,
           leagues: dict) -> dict:
     """组装整份周报（**纯函数**：不联网，可离线自检）。"""
     default_lineup = raw_teams.get("default_lineup", {})
-    start = parse_iso_date(week.get("week", {}).get("start") or "")
-    end = parse_iso_date(week.get("week", {}).get("end") or "")
-    if start is None or end is None:
-        raise ReportError("week.json 缺 week.start / week.end")
-    issue = start
-    week_meta = {
+    win = week.get("window") or {}
+    start = parse_iso_date(win.get("start") or "")
+    end = parse_iso_date(win.get("end") or "")
+    asof = parse_iso_date(win.get("asof") or "")
+    if start is None or end is None or asof is None:
+        raise ReportError(
+            "事实包缺 window.asof / window.start / window.end"
+            "（旧的「自然周」格式已废弃，重新跑 resolve_week.py）")
+    window_meta = {
+        "asof": asof.isoformat(),
         "start": start.isoformat(),
         "end": end.isoformat(),
-        "label": fmt_md_range(start, end),
-        "issue_date": fmt_issue_date(issue),
-        "iso_week": week.get("week", {}).get("iso_week"),
+        "label": win.get("label") or f"截至 {asof.month:02d}.{asof.day:02d}",
+        "issue_date": win.get("issue_date") or fmt_issue_date(asof),
+        "iso_week": win.get("iso_week") or "",
+        "lookback_days": win.get("lookback_days"),
+        "forward_days": win.get("forward_days"),
     }
 
     # 队页顺序 = 默认阵容的联赛顺序（意甲 → 西甲 → 英超 → 德甲 → 法甲）
@@ -577,13 +633,16 @@ def build(week: dict, standings: dict, raw_teams: dict, teams: dict,
         week_team = (week.get("teams") or {}).get(team_key, {})
         st = standings.get("leagues", {}).get(lg_key)
         page, gaps = build_team_page(i, team_key, team, leagues.get(lg_key, {}),
-                                     week_team, st, week_meta)
+                                     week_team, st, window_meta)
         pages.append(page)
         all_gaps.extend(gaps)
         # 数据面缺口的具体原因（为什么抓不到）也进总表——版面上只留一句人话，
         # 细节在数据包里，别丢。
         for g in (week_team.get("gaps") or []):
-            all_gaps.append(f"{team.get('zh')}：{g}")
+            note = g if g.startswith(f"{team.get('zh')}：") else f"{team.get('zh')}：{g}"
+            # 页面缺口（build_team_page 已收）与数据面缺口可能同一条，别记两遍
+            if note not in all_gaps:
+                all_gaps.append(note)
         if st:
             sources.append({
                 "page_no": i, "kind": "standings", "league": lg_key,
@@ -602,9 +661,9 @@ def build(week: dict, standings: dict, raw_teams: dict, teams: dict,
 
     sp, gaps6 = build_standings_page(len(pages) + 1, standings, leagues, teams,
                                       default_lineup, team_pages=pages)
-    sp["week_label"] = week_meta["label"]
-    sp["week_iso"] = week_meta.get("iso_week") or ""
-    sp["issue_date"] = week_meta["issue_date"]
+    sp["window_label"] = window_meta["label"]
+    sp["asof_iso"] = window_meta["asof"]
+    sp["issue_date"] = window_meta["issue_date"]
     pages.append(sp)
     all_gaps.extend(gaps6)
 
@@ -629,7 +688,7 @@ def build(week: dict, standings: dict, raw_teams: dict, teams: dict,
 
     return {
         "scope": "weekly_report_pages",
-        "week": week_meta,
+        "window": window_meta,
         "page_count": len(pages),
         "pages": pages,
         "gaps": all_gaps,
@@ -661,20 +720,29 @@ def selftest() -> int:
 
     raw, teams, leagues = load_registry()
 
-    # --- 夹具：本周 3 队有已完赛、1 队没有；积分榜含法甲降级 ---
+    # --- 夹具：3 队有最近一场、1 队没有；积分榜含法甲降级 ---
     week = {
-        "week": {"start": "2026-11-23", "end": "2026-11-29", "iso_week": "2026-W48"},
+        "window": {"asof": "2026-11-30", "start": "2026-08-02", "end": "2026-12-14",
+                   "iso_week": "2026-W49", "label": "截至 11.30",
+                   "issue_date": "2026年11月30日 · 周一"},
         "teams": {
             "milan": {
                 "status": "found",
+                "finished_count": 2,
                 "selection": {
                     "date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
                     "score": "2-4", "competition": "UEFA Europa League",
                     "round": "Matchday 5", "finished": True,
                     "source_url": "https://example.invalid/milan",
                 },
+                "recent": [
+                    {"date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
+                     "score": "2-4", "competition": "UEFA Europa League", "finished": True},
+                    {"date": "2026-11-22", "home": "Milan", "away": "Frosinone",
+                     "score": "1-1", "competition": "Serie A", "finished": True},
+                ],
                 "candidates": [
-                    {"date": "2026-11-30", "home": "Cagliari", "away": "Milan",
+                    {"date": "2026-12-06", "home": "Milan", "away": "Parma",
                      "score": None, "competition": "Serie A", "finished": False,
                      "kickoff": "20:45"},
                 ],
@@ -695,7 +763,7 @@ def selftest() -> int:
                 },
                 "candidates": [],
             },
-            "dortmund": {"status": "none_this_week", "selection": None, "candidates": []},
+            "dortmund": {"status": "no_finished", "selection": None, "candidates": []},
             "psg": {"status": "found",
                     "selection": {"date": "2026-11-27", "home": "PSG", "away": "Lyon",
                                   "score": "2-0", "competition": "Ligue 1", "finished": True},
@@ -753,7 +821,7 @@ def selftest() -> int:
     check("利物浦主队负（0-1）", liver["fixtures"][0]["result"] == "负",
           str(liver["fixtures"][0]["result"]))
     dort = rep["pages"][3]
-    check("多特本周无已完赛 → 显式降级 + 记缺口",
+    check("多特近期无已完赛 → 显式降级 + 记缺口",
           dort["degraded"] is True and any("多特" in g for g in dort["gaps"]),
           str(dort["gaps"]))
     check("多特页不编比赛（fixtures 为空）", dort["fixtures"] == [])
@@ -769,7 +837,7 @@ def selftest() -> int:
     check("第 6 页意甲块有目标队名次",
           next(b for b in six["blocks"] if b["league"] == "seriea")["target_pos"] == 4)
 
-    # --- 头条一致性：有比分就不许写「本周无已完赛」---
+    # --- 头条一致性：有比分就不许写「近期无已完赛」---
     check("巴萨页头条写明赛事", barca["headline"]["competition"] == "LaLiga",
           str(barca["headline"]))
     check("巴萨页写明主客与结果", barca["headline"]["result_phrase"] == "主胜",
@@ -782,12 +850,21 @@ def selftest() -> int:
           str(dort["headline"]))
     check("正文段是事实陈述（带名次与积分）",
           "暂列第 4 名" in milan["body"] and "30 分" in milan["body"], milan["body"])
+    check("正文写「截至 11.30」+ 近期战绩 + 最近一场比分",
+          "截至 11.30" in milan["body"] and "近 2 场 1 胜 1 平" in milan["body"]
+          and "最近一场" in milan["body"], milan["body"])
+    check("近期赛果列 2 场、顺序是最近在前",
+          [m["score"] for m in milan["recent_matches"]] == ["2-4", "1-1"],
+          str([m["score"] for m in milan["recent_matches"]]))
+    check("金句条写「最近一场已完赛（日期）」，不再挂长句",
+          "最近一场已完赛" in milan["selection_note"]
+          and "更早" not in milan["selection_note"], milan["selection_note"])
 
     # --- 「这周没比赛」与「比赛没取到」必须分两套措辞 ---
     check("真无已完赛的队标 unavailable=False",
           dort["headline"]["unavailable"] is False, str(dort["headline"]))
-    check("真无已完赛的队正文写「本周没有已完赛比赛」（不写「未取到」）",
-          "本周没有已完赛比赛" in dort["body"] and "未取到" not in dort["body"],
+    check("真无已完赛的队正文写「近期没有已完赛比赛」（不写「未取到」）",
+          "近期没有已完赛比赛" in dort["body"] and "未取到" not in dort["body"],
           dort["body"])
     week_gap = json.loads(json.dumps(week))
     week_gap["teams"]["dortmund"] = {"status": "data_gap", "selection": None,
@@ -795,8 +872,8 @@ def selftest() -> int:
     dgap = build(week_gap, standings, raw, teams, leagues)["pages"][3]
     check("数据缺口队标 unavailable=True",
           dgap["headline"]["unavailable"] is True, str(dgap["headline"]))
-    check("数据缺口队正文写「未取到」且不写「本周没有已完赛比赛」",
-          "未取到" in dgap["body"] and "本周没有已完赛比赛" not in dgap["body"],
+    check("数据缺口队正文写「未取到」且不写「近期没有已完赛比赛」",
+          "未取到" in dgap["body"] and "近期没有已完赛比赛" not in dgap["body"],
           dgap["body"])
     check("数据缺口队选取说明写「数据缺口」",
           "数据缺口" in dgap["selection_note"], dgap["selection_note"])
@@ -841,7 +918,7 @@ def selftest() -> int:
           all((f.get("away") or "").strip() for f in rep_bad2["pages"][0]["fixtures"]),
           str(rep_bad2["pages"][0]["fixtures"]))
 
-    # --- 反例 1：本周无已完赛不许编比赛 ---
+    # --- 反例 1：近期无已完赛不许编比赛 ---
     check("无已完赛的队不产生比赛卡", dort["fixtures"] == [])
 
     # --- 反例 2：积分榜缺该队 → 记缺口，不编名次 ---
@@ -862,20 +939,21 @@ def selftest() -> int:
           bl["rows"] == [] and bl["source_kind"] == "missing", str(bl["source_kind"]))
     check("积分榜缺失 → 记缺口", any("多特" in g for g in rep3["gaps"]))
 
-    # --- 反例 4：week.json 缺日期 → 契约错误 ---
+    # --- 反例 4：事实包缺 window → 契约错误（旧的 week.* 格式必须被拒，不许猜）---
     try:
-        build({"week": {}}, standings, raw, teams, leagues)
-        check("week.json 缺日期必须报错", False, "没抛异常")
+        build({"week": {"start": "2026-11-23", "end": "2026-11-29"}},
+              standings, raw, teams, leagues)
+        check("事实包缺 window 必须报错", False, "没抛异常")
     except ReportError:
-        check("week.json 缺日期必须报错", True)
+        check("事实包缺 window 必须报错", True)
 
     # --- 反例 5：队名匹配不许瞎认 ---
     check("队名认不出就不是这支队", not match_team("Real Madrid", teams["milan"]))
     check("队名别名能认（AC Milan）", match_team("AC Milan", teams["milan"]))
     check("中文名能认", match_team("AC米兰", teams["milan"]))
 
-    # --- 回归：本周已完赛场次里某场缺 competition 字段不许崩 ---
-    # 这条锁住的是真实踩过的坑：week_finished 循环里
+    # --- 回归：近期赛果里某场缺 competition 字段不许崩 ---
+    # 这条锁住的是真实踩过的坑：recent_matches 循环里
     # `c.get("competition") or league_zh` 一旦求值到 league_zh，
     # 必须是函数一开始就赋好的那个局部变量，不能等到循环后面才赋值
     # （那样会是 UnboundLocalError，不是漏填或留白）。
@@ -888,16 +966,25 @@ def selftest() -> int:
         {"date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
          "score": "2-4", "competition": None, "finished": True},
     ]
+    week_no_comp["teams"]["milan"]["recent"] = [
+        {"date": "2026-11-26", "home": "Olympiacos", "away": "Milan",
+         "score": "2-4", "competition": None, "finished": True},
+    ]
     try:
         rep_noc = build(week_no_comp, standings, raw, teams, leagues)
         milan_noc = rep_noc["pages"][0]
-        check("本周赛果一览里 competition 为空时退到联赛中文名，不崩",
-              milan_noc["week_finished"][0]["competition"] == "意甲",
-              str(milan_noc["week_finished"]))
+        check("近期赛果里 competition 为空时退到联赛中文名，不崩",
+              milan_noc["recent_matches"][0]["competition"] == "意甲",
+              str(milan_noc["recent_matches"]))
     except UnboundLocalError as exc:
-        check("本周赛果一览里 competition 为空时退到联赛中文名，不崩", False, repr(exc))
+        check("近期赛果里 competition 为空时退到联赛中文名，不崩", False, repr(exc))
 
     # --- 反例 6：比分拆解 ---
+    check("开球时间归一：ISO 时刻 → 钟点", fmt_kickoff("2026-12-09T20:00:00Z") == "20:00",
+          str(fmt_kickoff("2026-12-09T20:00:00Z")))
+    check("开球时间归一：已是钟点就照抄", fmt_kickoff("20:45") == "20:45")
+    check("开球时间归一：认不出就留空（不印一串日期）", fmt_kickoff("TBD") is None)
+
     check("比分拆解", score_of({"score": "2-4"}) == (2, 4))
     check("非比分不硬拆", score_of({"score": "v"}) == (None, None))
 

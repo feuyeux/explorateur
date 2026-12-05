@@ -177,6 +177,16 @@ describe('数字溯源门', () => {
     expect([...nums].sort((a, b) => a - b)).toEqual([7, 12, 52.4])
     expect(cpc.factNumbers(null)).toEqual(new Set())
   })
+
+  it('factNumbers：产线事实表（数字嵌在 facts 里）也要认得——sources 数组不当出处', () => {
+    const nums = cpc.factNumbers({
+      scope: 'weekly_report_publish_facts',
+      facts: { score_home: 2, pts: '42' },
+      sources: [{ page_no: 6, url: 'https://example.invalid' }],
+    })
+    expect([...nums].sort((a, b) => a - b)).toEqual([2, 42])
+    expect(nums.has(6)).toBe(false)
+  })
 })
 
 // ============ 判据单测（各 check 的正反例） ============

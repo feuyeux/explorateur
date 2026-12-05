@@ -29,7 +29,7 @@ SKILL_DIR = HERE.parent
 SELFTESTS: list[tuple[str, list[str]]] = [
     ("resolve_match（解析夹具 + 判别逻辑负例）",
      [sys.executable, str(HERE / "resolve_match.py"), "selftest"]),
-    ("resolve_week（本周已完赛判定 + 默认阵容 + 俱乐部赛程兜底）",
+    ("resolve_week（最近一场判定 + 滚动窗口 + 默认阵容 + 俱乐部赛程兜底）",
      [sys.executable, str(HERE / "resolve_week.py"), "--selftest"]),
     ("uefa_facts（欧战接口事件归一 + 未识别子键不静默丢弃）",
      [sys.executable, str(HERE / "uefa_facts.py"), "--selftest"]),

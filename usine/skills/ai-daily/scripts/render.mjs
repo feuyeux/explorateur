@@ -20,6 +20,31 @@ import { displaySummary } from './content.mjs'
 
 const TZ = 'Asia/Shanghai'
 
+/**
+ * 版别词表：日报与周报**共用一套版式**，只换称呼与时间尺度。
+ *
+ * 为什么把称呼收进一张表：报头、页脚、页面 title、头条徽标、数字卡各写一份
+ * 「AI 日报」时，加周报版就得满文件找字符串——漏一处，周报的版面上就会出现
+ * 「AI 日报」的报头，而门禁只管一致、不管这个。表里一处改，全站跟着改。
+ */
+const EDITIONS = {
+  daily: {
+    id: 'daily', name: 'AI 日报', en: 'Daily', mid: 'AI · Daily',
+    word: 'MODEL\u00a0DAILY', sub: 'Daily', badge: '今日头条',
+    collect: '今日收录', desc: '每日全量导览与详情',
+  },
+  weekly: {
+    id: 'weekly', name: 'AI 周报', en: 'Weekly', mid: 'AI · Weekly',
+    word: 'MODEL\u00a0WEEKLY', sub: 'Weekly', badge: '本周头条',
+    collect: '本周收录', desc: '每周全量导览与详情',
+  },
+}
+
+/** 取版别词表；缺省按日报（老的 report 对象不带 edition 也能渲染）。 */
+export function editionOf(report) {
+  return EDITIONS[report?.edition] ?? EDITIONS.daily
+}
+
 // ────────────────────────────────────────────── 小工具
 
 export function esc(s) {
@@ -67,6 +92,17 @@ export function ago(iso, now = Date.now()) {
 export function displayTitle(item) {
   if (item.zhTitle) return item.zhTitle
   return item.title
+}
+
+/** 标题的显示宽度（中文 1 格、拉丁字母/数字/标点约 0.55 格）。 */
+function displayCells(text) {
+  return [...String(text ?? '')].reduce(
+    (n, ch) => n + (/[\u3400-\u9fff\uf900-\ufaff]/.test(ch) ? 1 : 0.55), 0)
+}
+
+/** 头版头条是否要降字号：超过 17 格在满字号下会断出孤字。 */
+function isWideHeadline(title) {
+  return displayCells(title) > 17
 }
 
 function hasChinese(s) {
@@ -130,7 +166,11 @@ a:hover{color:var(--red)}
 .kicker{font-size:13px;color:var(--ink-2);margin:11px 0 2px;letter-spacing:.03em}
 .kicker b{color:var(--red)}
 .leadhead{font-family:var(--serif);font-weight:900;font-size:clamp(30px,4.4vw,50px);line-height:1.14;
-  margin:6px 0 4px;letter-spacing:.01em}
+  margin:6px 0 4px;letter-spacing:.01em;text-wrap:balance}
+/* 长标题降一档：满字号下「阿里开源Qwen4-35B-A3B MoE 模型」会把「模型」挤成独行，
+   头版最显眼的一行挂个孤字，读者第一眼看到的是排版的失手。按显示宽度分档，
+   不是按字符数——中文一个字占一个格、拉丁字母约半个格。 */
+.leadhead.long{font-size:clamp(26px,3.5vw,38px)}
 .byline{font-family:var(--serif);font-style:italic;font-size:14.5px;color:var(--ink-2);
   padding-bottom:9px;border-bottom:1px solid var(--hair);margin-bottom:11px}
 .ledebrief{font-size:16px;line-height:1.78;margin:0 0 12px;text-align:justify}
@@ -223,7 +263,7 @@ function topbar(report) {
   const wd = fmtDate(report.generatedAt, { weekday: 'long' })
   return `<div class="topbar">
   <div>${esc(d)} · ${esc(wd)}</div>
-  <div class="mid">AI · Daily</div>
+  <div class="mid">${esc(editionOf(report).mid)}</div>
   <div class="r">第 ${report.issueNo} 期 · 本期 ${report.pageCount} 版</div>
 </div>`
 }
@@ -232,13 +272,13 @@ function masthead(report) {
   const bars = Array.from({ length: 9 }, () => '<i></i>').join('')
   return `<div class="masthead">
   <div>
-    <h1>AI 日报</h1>
-    <div class="en">ARTIFICIAL INTELLIGENCE <em>Daily</em></div>
+    <h1>${esc(editionOf(report).name)}</h1>
+    <div class="en">ARTIFICIAL INTELLIGENCE <em>${esc(editionOf(report).en)}</em></div>
   </div>
   <div class="flag">
     <div class="bars">${bars}</div>
-    <div class="word">MODEL&nbsp;DAILY</div>
-    <div class="sub">Daily</div>
+    <div class="word">${esc(editionOf(report).word)}</div>
+    <div class="sub">${esc(editionOf(report).sub)}</div>
   </div>
 </div>`
 }
@@ -297,7 +337,7 @@ function figureBlock(report) {
 function leadBlock(report) {
   const lead = report.lead
   if (!lead) {
-    return `<div><span class="badge">今日头条</span>
+    return `<div><span class="badge">${esc(editionOf(report).badge)}</span>
       <p class="ledebrief">本期窗口内没有取到可成稿的头条条目——如实留白，不填占位内容。</p></div>`
   }
   const paras = []
@@ -316,9 +356,9 @@ function leadBlock(report) {
     ? ` ｜ 另有 <a href="${esc(lead.also[0].url)}" target="_blank" rel="noopener">${lead.also.length} 家报道</a>`
     : ''
   return `<div>
-  <span class="badge">今日头条</span>
+  <span class="badge">${esc(editionOf(report).badge)}</span>
   <div class="kicker">${esc(lead.sectionName)} · ${esc(lead.sourceName)} · ${esc(ago(lead.publishedAt, report.nowMs))}${also}</div>
-  <h2 class="leadhead">${esc(displayTitle(lead))}</h2>
+  <h2 class="leadhead${isWideHeadline(displayTitle(lead)) ? ' long' : ''}">${esc(displayTitle(lead))}</h2>
   <div class="byline">—— ${esc(lead.sourceName)} · ${esc(fmtDateTime(lead.publishedAt))}</div>
   <div class="ledebrief">${paras.join('')}</div>
   <div class="leadmeta">原文标题：${esc(lead.title)}<br>原文链接：<a href="${esc(lead.url)}" target="_blank" rel="noopener">${esc(lead.url)}</a></div>
@@ -358,7 +398,7 @@ function tocBlock(report) {
 function boardBlock(report) {
   const c = report.counts
   const cells = [
-    { lab: '今日收录', num: c.items, unit: '条', tag: '实', red: true, note: `时间窗 ${esc(report.windowLabel)}内、去重后条目` },
+    { lab: editionOf(report).collect, num: c.items, unit: '条', tag: '实', red: true, note: `时间窗 ${esc(report.windowLabel)}内、去重后条目` },
     { lab: '信源在线', num: c.sourcesOk, unit: `/ ${c.sourcesTotal} 家`, tag: '源', red: false, note: c.sourcesFailed ? `${c.sourcesFailed} 家抓取失败（见下方台账）` : '全部信源抓取成功' },
     { lab: '跨源共振', num: c.crossSource, unit: '条', tag: '热', red: false, note: '两家以上同时报道的条目数' },
   ]
@@ -396,21 +436,21 @@ function sourceLedger(report) {
 
 function footerBlock(report) {
   return `<footer>
-  <div>AI 日报 · 第 ${report.issueNo} 期 · 生成于 ${esc(fmtDateTime(report.generatedAt))}（${esc(report.tzLabel)}）</div>
+  <div>${esc(editionOf(report).name)} · 第 ${report.issueNo} 期 · 生成于 ${esc(fmtDateTime(report.generatedAt))}（${esc(report.tzLabel)}）</div>
   <div>全部条目均带原文链接；LLM 改写已对账数字，未对账者退回原题。</div>
 </footer>`
 }
 
 // ────────────────────────────────────────────── 页面组装
 
-function pageShell(title, body) {
+function pageShell(title, body, edition = EDITIONS.daily) {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="description" content="AI 日报 —— 模型发布、论文研究、工具应用、开源生态、算力基建、政策安全的每日全量导览与详情">
+<meta name="description" content="${esc(edition.name)} —— 模型发布、论文研究、工具应用、开源生态、算力基建、政策安全的${esc(edition.desc)}">
 <style>${CSS}</style>
 </head>
 <body>
@@ -436,7 +476,7 @@ export function renderIndex(report) {
     sourceLedger(report),
     footerBlock(report),
   ].join('\n')
-  return pageShell(`AI 日报 · 第 ${report.issueNo} 期（${fmtDate(report.generatedAt, { year: 'numeric', month: 'long', day: 'numeric' })}）`, body)
+  return pageShell(`${editionOf(report).name} · 第 ${report.issueNo} 期（${fmtDate(report.generatedAt, { year: 'numeric', month: 'long', day: 'numeric' })}）`, body, editionOf(report))
 }
 
 /** 各版详情页。 */
@@ -490,5 +530,5 @@ export function renderSection(report, section) {
     '<a class="backlink" href="index.html">← 回到头版导览</a>',
     footerBlock(report),
   ].join('\n')
-  return pageShell(`${section.name} · AI 日报 第 ${report.issueNo} 期`, body)
+  return pageShell(`${section.name} · ${editionOf(report).name} 第 ${report.issueNo} 期`, body, editionOf(report))
 }
