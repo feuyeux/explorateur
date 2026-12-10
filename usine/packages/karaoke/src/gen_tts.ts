@@ -19,14 +19,40 @@
 // 词边界事件时 words 为空、token 时间为 null，与 Python 行为一致）。
 // 原版没有缓存（poetry/publishing 侧的平行缓存是另一族，不在 karaoke），
 // 照原样不引入。
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { stream, voiceParams } from '@feuille/core'
+import { FeuilleError, platform, stream, voiceParams } from '@feuille/core'
 
 /** Python len()/下标按码点计——用码点数组镜像。 */
 type Word = { w: string; t: number; d: number }
 export type TokenTiming = { text: string; start: number | null; end: number | null }
+
+/** 片段应收在哪儿：最后一个 token 的 end + pad（默认 80 ms）。
+ *
+ * 为什么要有这一步：edge-tts 每个片段的尾巴上带 0.6–0.9 s 静音（实测 12 语种
+ * 单词均如此），而 build_video 在音频结束后还要接 tail/done —— 于是一个 1 秒的
+ * 词后面挂 2 秒静音，听感是「忽隐忽现、节奏拖」，整支片也被拉长 30%。
+ * 没有任何 token end（词边界缺失）时返回 null：宁可不裁，也不猜。
+ */
+export function trimPoint(tokens: readonly TokenTiming[], pad = 0.08): number | null {
+  let last: number | null = null
+  for (const t of tokens) {
+    if (t.end !== null && (last === null || t.end > last)) last = t.end
+  }
+  return last === null ? null : last + pad
+}
+
+/** 归一化增益：把片段拉到 targetDb，夹在 ±12 dB。
+ *
+ * 12 个声线本身的电平能差到 7 dB（实测 ja −18.5 / es −25.5），不拉平就是
+ * 逐镜忽大忽小。夹在 ±12 dB 是为了不把本来正常的片段推去削顶或听不见。
+ */
+export function levelGain(meanDb: number, targetDb: number): number {
+  const g = targetDb - meanDb
+  return Math.max(-12, Math.min(12, Math.round(g * 10) / 10))
+}
 
 /** 把（可能横跨多个 token 的）词边界映射到显示 token 上。
  *
@@ -79,7 +105,51 @@ export function tokenTimings(tokens: readonly string[], words: readonly Word[]):
   return tokens.map((t, i) => ({ text: t, start: tokStart[i] ?? null, end: tokEnd[i] ?? null }))
 }
 
-async function gen(outDir: string, lang: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** ffmpeg 跑一条命令，返回 stderr（volumedetect 的量都写在 stderr 上）。 */
+function ffmpegRun(args: string[]): string {
+  const bin = platform.requireTool(platform.ffmpeg(), 'ffmpeg')
+  const r = spawnSync(bin, args, { encoding: 'utf8' })
+  if (r.error) throw new FeuilleError(`ffmpeg 失败：${r.error.message}`)
+  if (r.status !== 0) {
+    throw new FeuilleError(`ffmpeg 退出码 ${r.status}\n${(r.stderr ?? '').slice(-1500)}`)
+  }
+  return r.stderr ?? ''
+}
+
+/** 片段的 mean_volume（dBFS）；解析不出返回 null。 */
+export function parseMeanVolume(stderr: string): number | null {
+  const m = /mean_volume:\s*(-?[\d.]+) dB/.exec(stderr)
+  return m ? Number(m[1]) : null
+}
+
+/** 声轨善后：裁尾 + 定电平，就地覆盖 mp3。
+ *
+ * 只做两件对时间轴无害的事：**砍掉尾巴**（token end 之后的静音）与**整体定增益**
+ * （不做压缩/限幅，动态一点不动）。token 的时间戳因此仍然成立。
+ */
+function polish(file: string, cut: number | null, targetDb: number, doTrim: boolean, doLevel: boolean): {
+  cut: number | null
+  meanDb: number | null
+  gainDb: number
+} {
+  if (!doTrim && !doLevel) return { cut: null, meanDb: null, gainDb: 0 }
+  const tmp = `${file}.polish.wav`
+  const trimArgs = doTrim && cut !== null ? ['-t', cut.toFixed(3)] : []
+  ffmpegRun(['-y', '-v', 'error', '-i', file, ...trimArgs, '-ar', '24000', '-ac', '1', tmp])
+  const meanDb = doLevel ? parseMeanVolume(ffmpegRun(['-hide_banner', '-nostats', '-i', tmp, '-af', 'volumedetect', '-f', 'null', '-'])) : null
+  const gainDb = meanDb === null ? 0 : levelGain(meanDb, targetDb)
+  const af = gainDb === 0 ? [] : ['-af', `volume=${gainDb}dB`]
+  ffmpegRun(['-y', '-v', 'error', '-i', tmp, ...af, '-c:a', 'libmp3lame', '-b:a', '128k',
+    '-ar', '24000', '-ac', '1', file])
+  unlinkSync(tmp)
+  return { cut: doTrim ? cut : null, meanDb, gainDb }
+}
+
+async function gen(
+  outDir: string,
+  lang: Record<string, unknown>,
+  opts: { trim: boolean; level: boolean; targetDb: number },
+): Promise<{ data: Record<string, unknown>; polish: { cut: number | null; meanDb: number | null; gainDb: number } }> {
   // rate / pitch：voices.json **显式带这两项**时走 core 的 voiceParams（夹安全域，
   // 与 scene_audio 同口径）——说书人这类人设的声线基线（-12% / -4Hz）要能带进来，
   // 否则「人设 voice 段」形同虚设。
@@ -115,6 +185,8 @@ async function gen(outDir: string, lang: Record<string, unknown>): Promise<Recor
   writeFileSync(join(outDir, `${lang['locale']}.mp3`), mp3)
 
   const tk = tokenTimings(lang['tokens'] as string[], words)
+  const polishInfo = polish(join(outDir, `${lang['locale']}.mp3`), trimPoint(tk),
+    opts.targetDb, opts.trim, opts.level)
   // 键序 = Python dict 插入序（JSON 落盘逐键对齐）
   const data: Record<string, unknown> = {
     locale: lang['locale'],
@@ -127,7 +199,7 @@ async function gen(outDir: string, lang: Record<string, unknown>): Promise<Recor
   }
   writeFileSync(join(outDir, `${lang['locale']}.json`),
     JSON.stringify(data, null, 1), 'utf8')
-  return data
+  return { data, polish: polishInfo }
 }
 
 /** `python .2f`：null 会当场 TypeError（Python f'{None:.2f}' 同款炸法）。 */
@@ -135,23 +207,50 @@ function fmt2(v: number | null): string {
   return (v as number).toFixed(2)
 }
 
-/** CLI 入口：`feuille karaoke tts <voices.json> [tts_out_dir]`。
- * 原版直接吃 sys.argv[1]/[2]（无 argparse、无 -h）——镜像之；缺 cfg 在
- * Python 是 IndexError 裸炸，这里按叶子统一口径报 usage + 2。 */
+/** CLI 入口：`feuille karaoke tts <voices.json> [tts_out_dir] [--no-trim] [--no-level] [--target-mean-db N]`。
+ * 位置参数沿用原版 sys.argv[1]/[2] 的次序；旗标只作可选旋钮。
+ * 缺 cfg 在 Python 是 IndexError 裸炸，这里按叶子统一口径报 usage + 2。 */
 export async function main(argv: string[]): Promise<number> {
-  if (argv.length < 1) {
-    console.error('usage: feuille karaoke tts <voices.json> [tts_out_dir]')
+  const positional: string[] = []
+  let trim = true
+  let level = true
+  let targetDb = -20
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!
+    if (a === '--no-trim') { trim = false; continue }
+    if (a === '--no-level') { level = false; continue }
+    if (a === '--target-mean-db') {
+      const v = argv[++i]
+      if (v === undefined || !Number.isFinite(Number(v))) {
+        console.error('usage: feuille karaoke tts <voices.json> [tts_out_dir] [--no-trim] [--no-level] [--target-mean-db N]')
+        return 2
+      }
+      targetDb = Number(v)
+      continue
+    }
+    if (a.startsWith('--')) {
+      console.error(`未知旗标：${a}`)
+      return 2
+    }
+    positional.push(a)
+  }
+  if (positional.length < 1) {
+    console.error('usage: feuille karaoke tts <voices.json> [tts_out_dir] [--no-trim] [--no-level] [--target-mean-db N]')
     return 2
   }
-  const cfg = JSON.parse(readFileSync(argv[0]!, 'utf8')) as Record<string, unknown>
-  const outDir = argv[1] ?? (cfg['tts_dir'] as string | undefined) ?? 'tts'
+  const cfg = JSON.parse(readFileSync(positional[0]!, 'utf8')) as Record<string, unknown>
+  const outDir = positional[1] ?? (cfg['tts_dir'] as string | undefined) ?? 'tts'
   mkdirSync(outDir, { recursive: true })
   for (const lang of cfg['langs'] as Array<Record<string, unknown>>) {
-    const d = await gen(outDir, lang)
-    const toks = (d['tokens'] as TokenTiming[])
+    const { data, polish } = await gen(outDir, lang, { trim, level, targetDb })
+    const toks = (data['tokens'] as TokenTiming[])
       .map((t) => `${t['text']} ${fmt2(t['start'])}-${fmt2(t['end'])}`)
       .join(' | ')
-    console.log(`${lang['locale']}: ${toks}`)
+    const tail = polish.cut === null
+      ? ''
+      : ` | 裁到 ${fmt2(polish.cut)}s 电平 ${fmt2(polish.meanDb)}dB → ${polish.gainDb >= 0 ? '+' : ''}${polish.gainDb}dB`
+    console.log(`${lang['locale']}: ${toks}${tail}`)
   }
   return 0
 }
+

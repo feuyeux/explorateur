@@ -189,30 +189,39 @@ if (vert) { document.body.classList.add("vert"); document.documentElement.classL
 const STAGE_W = vert ? 940 : 1740;
 const STAGE_H = vert ? 900 : 430;
 
-for (const sc of document.querySelectorAll(".scene")) {
-  if (sc.dataset.lang !== lang) continue;
-  sc.classList.add("on");
-  const word = sc.querySelector(".word");
-  // fit: largest font size keeping the word inside the stage box
-  let lo = 20, hi = 420;
-  for (let i = 0; i < 30; i++) {
-    const mid = (lo + hi) / 2;
-    word.style.fontSize = mid + "px";
-    const r = word.getBoundingClientRect();
-    if (r.width <= STAGE_W && r.height <= STAGE_H) lo = mid; else hi = mid;
-  }
-  word.style.fontSize = lo + "px";
+// 拟合分两步，顺序不能反：
+//   1) 先 .on（场景显示出来，字体请求才会发生）
+//   2) 再等 document.fonts.ready（否则 ready 立刻 resolve，量到的是 fallback 度量）
+// 量的对象必须是 **inline 的 .tok**（收缩到文字宽）。量块级 .word 时 rect 是容器宽，
+// 词再大也判「不溢出」，二分一路放大到撑出画幅（2026-12-09 竖版希伯来/印地语实测）。
+function boot() {
+  for (const sc of document.querySelectorAll(".scene")) {
+    if (sc.dataset.lang !== lang) continue;
+    sc.classList.add("on");
+    const word = sc.querySelector(".word");
+    const tok = sc.querySelector(".tok");
+    let lo = 20, hi = 420;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      word.style.fontSize = mid + "px";
+      const r = (tok ?? word).getBoundingClientRect();
+      if (r.width <= STAGE_W && r.height <= STAGE_H) lo = mid; else hi = mid;
+    }
+    word.style.fontSize = lo + "px";
 
-  const toks = sc.querySelectorAll(".tok");
-  toks.forEach((t, i) => {
-    t.classList.remove("dim", "sung", "cur");
-    if (state < 0) t.classList.add("dim");
-    else if (state >= toks.length) t.classList.add("sung");
-    else if (i < state) t.classList.add("sung");
-    else if (i === state) t.classList.add("cur");
-    else t.classList.add("dim");
-  });
+    const toks = sc.querySelectorAll(".tok");
+    toks.forEach((t, i) => {
+      t.classList.remove("dim", "sung", "cur");
+      if (state < 0) t.classList.add("dim");
+      else if (state >= toks.length) t.classList.add("sung");
+      else if (i < state) t.classList.add("sung");
+      else if (i === state) t.classList.add("cur");
+      else t.classList.add("dim");
+    });
+  }
 }
+const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+fontsReady.then(() => setTimeout(boot, 40));
 </script>
 </body>
 </html>

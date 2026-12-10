@@ -49,7 +49,24 @@ Boundaries do not cover punctuation, so a punctuation character sitting in the T
 
 Arabic harakat and Hebrew niqqud are separate codepoints that the voice may pronounce as part of the word, and they occupy character positions the mapping counts. Remove them from the TTS text (and from the display tokens, where they also cost a paint cluster — see `../../one-page-poster/references/script-coloring.md`). Keep the unmarked letters; the marks are optional orthography, not content.
 
+## 1d. 片段尾巴静音与电平差（会伪装成「节奏」和「音质」问题）
+
+edge-tts 交付的片段**不是**「词读完就结束」：12 语种单词实测，词边界收在 0.10–1.19 s，片段却有 1.27–1.99 s——尾巴上挂着 0.6–0.9 s 静音。后果有两层：
+
+- **时间线**：`build_video` 用 `adur - start + tail` 定场景长度，`adur` 含这段静音，于是「1 秒的词 + 2 秒静音」，整支被拉长三成（42 s → 29 s 的差距）；
+- **听感**：连着 12 镜就是「忽隐忽现、节奏拖」，很容易被当成 TTS 音质问题。
+
+同一批片段还有第二层缺陷：**声线之间的电平差可达 7 dB**（ja −18.5 / es −25.5，`volumedetect` 口径），逐镜忽大忽小。
+
+`feuille karaoke tts` 现在默认做两件事（`--no-trim` / `--no-level` / `--target-mean-db N` 可关）：
+
+1. 读 `<locale>.json` 最后一个 token 的 `end`，裁到 `end + 80 ms`；
+2. 用**固定增益**把片段 `mean_volume` 拉到 −20 dB（夹 ±12 dB，不做压缩/限幅）。
+
+两件都只动「尾部长度」与「整体增益」，**token 时间戳仍然成立**，`build_video` / `verify_sync` 的数学不用改。裁完的片段时长 ≈ `end + 0.08`，可以拿来当自检：`ffprobe` 出来的时长若比 `end` 大 0.2 s 以上，就是没走到善后那一步（或者被 `--no-trim` 关掉了）。
+
 ## 2. The concat duration drift (the big one)
+
 
 Feeding stills to the concat demuxer with `duration N` entries is NOT exact:
 
@@ -121,7 +138,10 @@ The acceptance gate. **Programmatic checks are necessary but never sufficient** 
 1. `ffprobe` stream durations: video vs audio within ~1 ms;
 2. `feuille karaoke verify-sync` — grab frames at computationally known times and
    pixel-diff against the source state frames (threshold ~40k on L1 gray
-   over 1080p; clean runs give ≤ ~500, real mismatches ≥ 50k);
+   over 1080p; clean runs give ≤ ~500, real mismatches ≥ 50k). 三个探点：
+   pre 在 `scene_start + min(0.4, preroll × 0.8)`（由 `--preroll` 派生，写死
+   0.4 时 preroll 更小的项目会整片假红）、word0 在 state0 的中点、done 在
+   `scene_end - done/2`；
 3. remember the done-frame window is only the last `done` seconds — grabbing
    "done" too early lands in the last word frame and false-alarms;
 4. color-presence checks on the state frames (red/blue/ink counts) double as

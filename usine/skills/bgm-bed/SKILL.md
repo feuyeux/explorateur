@@ -105,16 +105,36 @@ feuille bgm gen --list-providers
 #    取窗口法见 references §6。
 
 # 2) 生成床（Lyria 的 Live API 客户端 @google/genai 已随 @feuille/bgm 常装）
+#    prompt 写**音区 + 乐器**，不是写情绪（见下「提示词：低音嗡鸣是默认结局」）
 feuille bgm gen \
     --out usine/examples/<项目>/video/bgm_raw.wav \
-    --prompt "felt piano chords" \
-    --prompt "pizzicato string melody" \
-    --prompt "warm acoustic guitar" \
-    --duration 80 --bpm 84 --density 0.7 --brightness 0.75 \
-    --narration-rms-db -18.2
+    --prompt "music box celesta melody" \
+    --prompt "high register glockenspiel" \
+    --prompt "light ukulele strumming" \
+    --duration 50 --bpm 92 --density 0.55 --brightness 0.92 \
+    --narration-rms-db -20
 
 # 3) 把命令打印的 gain 写进 video.json 的 bgm 块，然后照常 build_video
 ```
+
+## 提示词：低音嗡鸣是默认结局（2026-12-09 实测三连）
+
+Lyria 的实时端点在「稀疏提示词 + 低 brightness」下**默认给一条低音嗡鸣**，而旁白一盖就完全听不出来——混完等于没挂床，只能靠频段判据发现。同一天同一条产线上，三组提示词的实测：
+
+| 提示词 | 参数 | `<100 Hz` | `400 Hz–3 kHz` | 判据 |
+|---|---|---|---|---|
+| felt piano arpeggios / warm analog pad / soft mallets | bpm 72 · density 0.45 · brightness 0.35 | **61.66%** | 12.3% | ⚠ 低音嗡鸣 |
+| bright felt piano melody / light airy strings / soft shaker groove | bpm 84 · density 0.7 · brightness 0.8 | **47.18%** | 18.2% | ⚠ 低音嗡鸣 |
+| music box celesta melody / high register glockenspiel / light ukulele strumming | bpm 92 · density 0.55 · brightness **0.92** | **0.02%** | 72.1% | ✓（`>3k` 2.41%） |
+
+结论按优先级：
+
+1. **写音区，不写情绪**：「felt」「warm」「soft」这类词不约束音区，模型就往下走；「music box / celesta / glockenspiel / ukulele」把能量锁在 400 Hz–3 kHz。
+2. **brightness 是唯一的硬旋钮**：0.35 / 0.8 都出了嗡鸣，0.92 一次过。连着两条判 FAIL 就直接拉到 0.9 以上，别再微调 prompt。
+3. **不要往「厚」里改**：加 pad、加 bass、加「cinematic」都是在给 `<100 Hz` 加料。
+4. 判 FAIL 的床**归档进 `bgm/rejected/`**（边车一起），别删——阈值回溯要用；`feuille bgm gen` 默认不覆盖同名文件，重生成要 `--force`。
+5. 床长按「成片时长 + 20 s」请求：实时端到账约 0.6× 实时，工具已垫 1.15×；30 s 的片子请求 50 s 足够，没必要拉长。
+
 
 ## `local`：本地合成兜底（第三条线，Lyria 额度耗尽时的唯一出路）
 

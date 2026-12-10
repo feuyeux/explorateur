@@ -6,7 +6,9 @@
 //   [--threshold 40000]`
 //
 // 每语种三查（场景起点按 seg wav 时长累进——组装器用的同一组数字）：
-//   pre   at scene_start + 0.4                    vs  <loc>-pre.png
+//   pre   at scene_start + preProbeOffset(preroll)  vs  <loc>-pre.png
+//         （偏移由 preroll 派生，见 preProbeOffset：写死 0.4 时 preroll 更小的
+//          项目会 8/8 假红）
 //   word0 at scene_start + preroll + state0_dur/2  vs  <loc>-0.png
 //         （state0_dur = token1.start − token0.start，从 tts 边界 json 读——
 //          组装器在 token 的 **START** 切状态，英语短首词如 "a" 会比老的
@@ -56,6 +58,17 @@ function grab(video: string, t: number, out: string): string {
     throw new FeuilleError(`grab FAILED: ${video}@${t}\n${(r.stderr ?? '').toString().slice(-2000)}`)
   }
   return out
+}
+
+/** pre 探点相对场景起点的偏移。
+ *
+ * 这个数**必须由 preroll 派生**：写死 0.4 时，preroll 只有 0.35 的项目每一镜
+ * 都会把探针打进 word0 状态，8/8 假红（2026-12-09 实测）。取 preroll 的 0.8 倍
+ * 并夹在 [0.05, 0.4]：preroll ≥ 0.5 时结果仍是老的 0.4（既有项目零变化），
+ * 更紧的节奏也不会误判。
+ */
+export function preProbeOffset(preroll: number): number {
+  return Math.max(0.05, Math.min(0.4, preroll * 0.8))
 }
 
 const USAGE = 'usage: feuille karaoke verify-sync --video out.mp4 --frames frames/ --tts tts/ --locales zh-CN,ja-JP [--preroll 0.8] [--done 0.5] [--intro 2.2] [--threshold 40000]'
@@ -118,7 +131,7 @@ export async function main(argv: string[]): Promise<number> {
     // 单 token 语种：探音频跨度的一半。
     const s0 = toks.length > 1 ? toks[1]!['start'] - toks[0]!['start'] : d - preroll - done
     const checks: Array<[string, number, string]> = [
-      ['pre', s + 0.4, join(F, `${loc}-pre.png`)],
+      ['pre', s + preProbeOffset(preroll), join(F, `${loc}-pre.png`)],
       ['word0', s + preroll + s0 / 2, join(F, `${loc}-0.png`)],
       ['done', s + d - done / 2, join(F, `${loc}-done.png`)],
     ]

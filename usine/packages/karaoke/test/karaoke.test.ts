@@ -404,3 +404,37 @@ document.body.style.background = c
     }
   }, 120_000)
 })
+
+describe('gen_tts：声轨善后（裁尾 + 定电平）', () => {
+  it('trimPoint：取最大 end + 80 ms；没有 end 时返回 null（不猜）', () => {
+    expect(gen_tts.trimPoint([
+      { text: 'a', start: 0.1, end: 0.5 }, { text: 'b', start: 0.5, end: 0.9 },
+    ])).toBeCloseTo(0.98, 5)
+    expect(gen_tts.trimPoint([{ text: 'a', start: null, end: null }])).toBeNull()
+    // 嵌套边界（ja いっぱい 形态）：取最大 end 而不是最后一个 token 的 end
+    expect(gen_tts.trimPoint([
+      { text: '一', start: 0.3, end: 0.7 }, { text: '杯', start: 0.5, end: 0.8 },
+    ])).toBeCloseTo(0.88, 5)
+  })
+
+  it('levelGain：拉到目标、夹在 ±12 dB、保留一位小数', () => {
+    expect(gen_tts.levelGain(-25.5, -20)).toBe(5.5)
+    expect(gen_tts.levelGain(-3.0, -20)).toBe(-12)   // 已经很响：最多压 12 dB
+    expect(gen_tts.levelGain(-40.0, -20)).toBe(12)   // 太轻：最多提 12 dB
+    expect(gen_tts.levelGain(-20.0, -20)).toBe(0)
+  })
+
+  it('parseMeanVolume：从 volumedetect 的 stderr 取 dB，取不到返回 null', () => {
+    expect(gen_tts.parseMeanVolume('  [Parsed_volumedetect_0] mean_volume: -23.4 dB')).toBe(-23.4)
+    expect(gen_tts.parseMeanVolume('nothing here')).toBeNull()
+  })
+})
+
+describe('verify_sync：pre 探点由 preroll 派生（不是写死 0.4）', () => {
+  it('preroll ≥ 0.5 保持 0.4；更紧的节奏按 0.8 倍下探；下限 0.05', () => {
+    expect(verify_sync.preProbeOffset(0.8)).toBe(0.4)
+    expect(verify_sync.preProbeOffset(0.5)).toBe(0.4)
+    expect(verify_sync.preProbeOffset(0.35)).toBeCloseTo(0.28, 5)
+    expect(verify_sync.preProbeOffset(0.01)).toBe(0.05)
+  })
+})

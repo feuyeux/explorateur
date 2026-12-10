@@ -22,8 +22,13 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
 
+/** 本脚本认的取值旗标。写成**字面量**而不是 `'--' + name`：旗标词表门禁
+ * （packages/dsh-plugin/test/plugin-parity.test.ts）按字面量扫 skill 脚本，
+ * 拼出来的旗标它看不见——SKILL.md 里真能传的参数会被判成幻觉旗标。 */
+const FLAGS = { project: '--project', episode: '--episode', formats: '--formats' }
+
 function arg(name, dflt) {
-  const i = process.argv.indexOf('--' + name)
+  const i = process.argv.indexOf(FLAGS[name] ?? '--' + name)
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt
 }
 const PROJECT = resolve(arg('project', 'examples/frexpr'))

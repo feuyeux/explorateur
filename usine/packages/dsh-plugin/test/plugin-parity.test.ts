@@ -497,6 +497,10 @@ function skillScriptFlags(): Map<string, Set<string>> {
  *  （2026-11-07 实测：只认库层会把 --engine 判成幻觉旗标）。 */
 const EXTRA_SKILL_SCRIPT_DIRS: Record<string, string[]> = {
   'fruit-vocab-series': ['tools/fruitnames'],
+  // phrase-series 的整集驱动在 tools/expressions/run_episode.mjs（--project /
+  // --episode / --formats…）。不登记它，SKILL.md 里那三个真实可传的旗标会被
+  // 判成幻觉旗标（2026-12-09 实测：`pnpm verify` 因此整条红）。
+  'phrase-series': ['tools/expressions'],
 }
 
 /** 外部产线目录里的 '--xxx'（.py/.mjs/.ts 都算——脚本入口用什么语言是项目的事）。 */

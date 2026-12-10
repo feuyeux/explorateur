@@ -89,6 +89,16 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
   instrumental wav — with no such capability either drop the `bgm` block or
   point it at an existing track.
 
+## 声轨善后（`feuille karaoke tts` 默认做；2026-12-09 起因实测事故加）
+
+两条实测缺陷，靠这两步修，**别在项目脚本里另写一份**：
+
+- **尾巴静音**：edge-tts 每个片段的尾部带 0.6–0.9 s 静音（12 语种单词实测：词边界 0.10–1.19 s，片段却 1.27–1.99 s）。`build_video` 在音频之后还要接 `tail`/`done`，于是一个 1 秒的词后面挂 2 秒静音——听感「忽隐忽现」，整支被拉长三成（42 s → 29 s）。`tts` 现在读 `<locale>.json` 里最后一个 token 的 `end`，裁到 **end + 80 ms**。
+- **声线电平差**：12 个 neural 声线本身的 `mean_volume` 能差到 7 dB（实测 ja −18.5 / es −25.5），逐镜忽大忽小。`tts` 现在用**固定增益**把每条片段拉到 **−20 dB**（`--target-mean-db` 可改），夹在 ±12 dB；**不做压缩/限幅**，动态一点不动。
+- 两条都不动 token 时间戳（只砍尾部、只整体缩放），所以 `build`/`verify-sync` 的数学不用改。
+- 旋钮：`--no-trim`、`--no-level`、`--target-mean-db N`。产物 `.json` 的键序不变，善后结果打在 stdout 行尾（`| 裁到 1.18s 电平 -20.4dB → +0.4dB`）与验收记录里。
+- **单词 / 短词条不要给人设加 `rate`/`pitch`**：那是给整句台词调的韵律基线。单词上用 `+7% / +5Hz` 会把人声推得发紧（2026-12-09 实测，去掉后自然得多）；要带就带，但先听。
+
 ## Conventions
 
 - **Canonical item order**: defined **only** in the `one-page-poster` skill
@@ -119,6 +129,8 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
 ### 场景版式泛化（1 个词 / 一组词 都要自适应）
 
 - **主角框必须是定尺寸元素**：build_video 截图的是 `?lang=&state=` 状态页，页内脚本把主角词二分拟合到舞台框——**舞台框若跟随文字收缩（内容自适应宽），拟合量到的就是「当前字号的自身宽度」**，循环依赖把字号压到 ~12px（2026-11-07 水果系列 ep01 实测，用户圈词打回）。修法：词框 `width: 100%`（或定 px），拟合才有稳定目标。
+- **拟合量的是 `inline` 的词元素，不是块级容器**：`getBoundingClientRect()` 对块级 `.word` 返回的是容器宽（词再大也「不溢出」，二分一路放大，词最后撑出画幅边缘）。量 `.tok` 这种 inline 元素（收缩到文字宽），或把 `.word` 设成 `inline-block`。2026-12-09 实测：竖版希伯来 / 印地语被切掉左右两端，横版靠高度约束侥幸没炸。
+- **先显示场景、再等字体，最后拟合**：`document.fonts.ready` 只等**已经在用**的字面——场景还是 `display:none` 时字体请求根本没发生，`ready` 立刻 resolve，拟合量到的是 fallback 度量；真字体换上后更宽，词就溢出了。顺序必须是 `sc.classList.add('on')` → `document.fonts.ready.then(...)` → 二分拟合 → 打状态类。
 - **N 个词的场景**（一组水果 / 一组单词）：不加「另一份大字」——**把原有词直接放大**，当前项用卡片框 + 词的品牌底色高亮，其余项 dim ≥ 0.45。横版一行 N 卡、竖版 2×2；卡宽按「N×卡宽 + (N−1)×gap ≤ 画幅−2×padding」预算（fruit-vocab-series 的 build_episode 是参考实现）。
 - **视口亏空**：build_video 已双向补偿（窗口 = W+亏空.w / H+亏空.h，截图后裁回 W×H）——Edge 实测右 24 / 底 93 CSS px 不补的话场景右/底被切、露出 body 底色带（「画面溢出」的体感来源）。场景页是**定宽定高精确画幅**，两个方向都必须补（与 poster 渲染「只补高度」的差异见 build_video 头注）。
 - **成片验收加一道 `feuille karaoke check-edges`**（帧边缘溢出门）：状态帧 4px 边缘带出现非纸色像素 = 元素出画，退出码 1。intro/outro 封面卡自带平台契约彩色边框，`--skip intro.png,outro.png` 不进门。
@@ -147,6 +159,8 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
    Geminate merges can NEST boundaries (ja お茶一杯 → いっぱい: 一
    0.38–0.84 contains 杯 0.61–0.84) — harmless: the builder switches states
    at each token's START, so nesting never yields a zero-length state.
+   **`tts` 自带两件声轨善后**（裁尾静音 + 逐条定电平，见下「声轨善后」）——
+   别在项目里另写一遍，也别用 `--no-trim` 关掉除非有专门理由。
 4. **scenes.html**: one `<section class="scene" data-lang=…>` per item;
    wrap each karaoke token in `.tok` in spoken order (see the recipe
    comment in the template; token markup variants = the poster's cell
@@ -218,6 +232,9 @@ to audio end + `tail` → `done` frame (all sung). Scenes are concatenated
 after an intro card and before an outro card. Keep 0.8/0.8/0.5 s defaults
 unless the pacing feels wrong — every change re-quantizes through the same
 pipeline.
+
+- **单词 / 单 token 的一镜**不需要 0.8 s 的 preroll：裁尾之后 0.5 / 0.45 / 0.25（preroll / tail / done）读起来是 2.2–2.5 s 一镜，12 语种整支 29–31 s，比默认值短三成。改的是 `video.json` 三个数，时间线会重新吸附 30 fps 网格。
+- **preroll 不再是硬约束**：`verify-sync` 的 pre 探针现在由 `--preroll` 派生（`min(0.4, preroll × 0.8)`，下限 0.05）。此前写死 0.4，preroll 设成 0.35 时每一镜的 pre 检查都假红（2026-12-09 实测 8 支全红）。`verify_all` 的 `--preroll/--done/--intro` 必须与 `video.json` 同值，否则同样是假红。
 
 ## Resources
 
