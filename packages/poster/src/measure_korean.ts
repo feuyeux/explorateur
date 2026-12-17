@@ -48,7 +48,8 @@
 //
 // 需要：Chromium 系浏览器（platform 解析，或设 $CHROME_BIN）。
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FeuilleError, platform, roundHalfEven } from '@feuille/core'
@@ -551,6 +552,27 @@ function renderChrome(url: string, w: number, h: number, out: string | null, dom
     // Windows + Edge headless：相对路径的 --screenshot= 静默失败（退出 0、不写
     // 文件）；macOS/Linux 无此问题。统一 resolve 成绝对路径。
     args[args.length - 2] = `--screenshot=${resolve(out)}`
+  }
+  if (dom) {
+    // --dump-dom 把整页 HTML 打到 stdout，而页内嵌着 @font-face 的 data URI：
+    // 一份 53MB 系统字体的 base64 就有 70MB，走管道 + maxBuffer 必然 ENOBUFS。
+    // stdout 直接落到临时文件（不经过 spawnSync 的缓冲），再读回来。
+    const dump = join(tmpdir(), `feuille-measure-dom-${process.pid}-${Date.now()}.html`)
+    const fd = openSync(dump, 'w')
+    try {
+      const r = spawnSync(args[0]!, args.slice(1), {
+        timeout: 120000, stdio: ['ignore', fd, 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      })
+      if (r.error) throw r.error
+      if (r.status !== 0) throw new FeuilleError(`chrome failed: ${(r.stderr ?? '').slice(0, 500)}`)
+    } finally {
+      closeSync(fd)
+    }
+    try {
+      return readFileSync(dump, 'utf-8')
+    } finally {
+      rmSync(dump, { force: true })
+    }
   }
   const r = spawnSync(args[0]!, args.slice(1), { timeout: 120000, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
   if (r.error) throw r.error
