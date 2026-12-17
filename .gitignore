@@ -38,7 +38,9 @@ __pycache__/
 # ── 通用构建产物 ──────────────────────────────────────────
 target/
 dist/
+lib/
 build/
+.turbo/
 *.tsbuildinfo
 
 # ── 测试与静态检查缓存 ────────────────────────────────────
@@ -48,16 +50,17 @@ build/
 .ruff_cache/
 .mypy_cache/
 .coverage
+coverage/
 coverage.xml
 htmlcov/
 
 # ── 产物（可再生，不入库）─────────────────────────────────
 examples/
-# 海报/视频项目目录整体视为输出产物：源文件已归档为 usine/skills/*/assets/example/，
+# 海报/视频项目目录整体视为输出产物：源文件已归档为 skills/*/assets/example/，
 # 任意内容均可由 one-page-poster / karaoke-video skill 管线一键再生，整个目录不入库
 one-cup-tea-poster/
 one-unit-money-poster/
-# 内容项目落位：只允许 usine/skills/<skill>/assets/ 与 usine/examples/<项目名>/
+# 内容项目落位：只允许 skills/<skill>/assets/ 与 examples/<项目名>/
 # （AGENTS.md「内容产物落位」）。下面这条是已取消追踪的回归问题——
 # chess-12lang 曾堆在仓库根并入库（222 文件 / 99 个 LFS 对象 129.5 MB）；
 # 取消追踪后内容只在 git 历史与 LFS 远端，根目录若再出现同名目录不再进索引
@@ -68,12 +71,18 @@ one-unit-money-poster/
 # 模块自身不清理。它是运行时产物、可随时重跑再生，绝不入库
 *_vp_probe.html
 
+# ── TS 工程产物（源码直跑，构建产物不入库）─────────────────
+# QA 副产物：海报抽格对比图（临时裁剪，验完即弃）
+.tmp_*.png
+# 一次性排查用的临时脚本（series/foodnames 下的 _*.mjs）
+series/foodnames/_*.mjs
+
 # ── RSI 引擎线（vendored fork）──────────────────────────
 # 两条引擎线（théâtre/、theatre-ii/）都是**普通目录**，版本由本仓库统一管理，
 # 没有、也不该再有自己的 .git（2026-10-21 删掉了 théâtre/ 那份内嵌仓库）。
 # 下面两条是防御性兜底：万一谁在引擎目录里 git init / 重新 vendor 带进了内嵌仓，
 # 它绝不进本仓库索引——否则 git 会把该目录折叠成 gitlink（mode 160000 空指针）。
-# 门禁侧另有机械断言：usine/packages/gate/test/layout.test.ts 直接对磁盘查 .git。
+# 门禁侧另有机械断言：packages/gate/test/layout.test.ts 直接对磁盘查 .git。
 /théâtre/.git/
 /theatre-ii/.git/
 # RSI run root 生成的真网关凭据文件（run root 约定在仓库外；
@@ -84,5 +93,5 @@ endpoints.json
 # 下面两条是兜底：根一旦被指进仓库，产物（可能含凭据与大文件）不进索引
 garage-result/
 garage-ii-result/
-# RSI 夹具残留：garage/smoke_spread.py 的夹具曾用这个真名造顶层文件，1d550b2 把它当成真报告提交进了 usine/。夹具已改成中性名 NOTES.md，这里再兜一层。
+# RSI 夹具残留：garage/smoke_spread.py 的夹具曾用这个真名造顶层文件，1d550b2 把它当成真报告提交进了仓库根。夹具已改成中性名 NOTES.md，这里再兜一层。
 WORDING_CHANGE_REPORT.md

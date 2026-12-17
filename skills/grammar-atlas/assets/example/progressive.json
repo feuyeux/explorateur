@@ -1,0 +1,48 @@
+{
+  "title": "她正在看书",
+  "intro": "同一个阅读场景，英语把进行标记分放在动词两侧，日语把它接在动词后面。看看中文的「正在」分别对应哪些部分。",
+  "items": [
+    {
+      "langCode": "en-US",
+      "langLabel": "英语 · 现在进行时",
+      "example": {
+        "native": [
+          { "text": "She", "role": "subj", "pair": 1, "gloss": "她", "pron": "ʃiː" },
+          { "text": "is", "role": "tense", "pair": 2, "gloss": "助动词 be", "pron": "ɪz" },
+          { "text": "read", "role": "verb", "pair": 3, "gloss": "读", "pron": "riːd" },
+          { "text": "ing", "role": "tense", "pair": 2, "gloss": "分词后缀", "pron": "ɪŋ", "join": true },
+          { "text": "a book", "role": "obj", "pair": 4, "gloss": "一本书", "pron": "ə bʊk" },
+          { "text": ".", "role": "punct" }
+        ],
+        "zh": [
+          { "text": "她", "role": "subj", "pair": 1 },
+          { "text": "正在", "role": "tense", "pair": 2 },
+          { "text": "看", "role": "verb", "pair": 3 },
+          { "text": "书", "role": "obj", "pair": 4 },
+          { "text": "。", "role": "punct" }
+        ]
+      }
+    },
+    {
+      "langCode": "ja-JP",
+      "langLabel": "日语 · 这里的「ている」表示动作正在进行",
+      "example": {
+        "native": [
+          { "text": "彼女は", "role": "subj", "pair": 1, "gloss": "她（话题）", "rubyParts": [{ "t": "彼女", "r": "かのじょ" }, { "t": "は" }] },
+          { "text": "本", "role": "obj", "pair": 4, "gloss": "书", "ruby": "ほん" },
+          { "text": "を", "role": "mod", "pair": null, "gloss": "宾语标记" },
+          { "text": "読ん", "role": "verb", "pair": 3, "gloss": "读", "rubyParts": [{ "t": "読", "r": "よ" }, { "t": "ん" }] },
+          { "text": "でいる", "role": "tense", "pair": 2, "gloss": "正在", "join": true },
+          { "text": "。", "role": "punct" }
+        ],
+        "zh": [
+          { "text": "她", "role": "subj", "pair": 1 },
+          { "text": "正在", "role": "tense", "pair": 2 },
+          { "text": "看", "role": "verb", "pair": 3 },
+          { "text": "书", "role": "obj", "pair": 4 },
+          { "text": "。", "role": "punct" }
+        ]
+      }
+    }
+  ]
+}
