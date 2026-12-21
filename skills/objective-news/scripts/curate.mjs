@@ -39,16 +39,20 @@ export function gatewayConfig(env = loadEnv()) {
   return { base, key, model, available: Boolean(base && key) }
 }
 
-export async function chat(cfg, messages, { maxTokens = 4096, temperature = 0.2, timeoutMs = 240_000 } = {}) {
+export async function chat(cfg, messages, { maxTokens = 4096, temperature = 0.2, timeoutMs = 240_000, extraBody = null } = {}) {
   if (!cfg.available) throw new Error('gateway unavailable')
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), timeoutMs)
   try {
+    const body = { model: cfg.model, messages, max_tokens: maxTokens, temperature }
+    // vLLM 的思维链开关：开着时 reasoning token 会吃光 max_tokens（实测 2026-12-21：
+    // 10 条一批 + 4096 额度 → 9/12 批 content 为空；关掉后 reasoning_tokens=0，正常出 JSON）
+    if (extraBody) Object.assign(body, extraBody)
     const res = await fetch(`${cfg.base.replace(/\/+$/, '')}/chat/completions`, {
       method: 'POST',
       signal: ac.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify({ model: cfg.model, messages, max_tokens: maxTokens, temperature }),
+      body: JSON.stringify(body),
     })
     if (!res.ok) throw new Error(`gateway HTTP ${res.status}`)
     const data = await res.json()
@@ -152,7 +156,12 @@ export async function curate(items, opts = {}) {
       const raw = await chatWithRetry(cfg, [
         { role: 'system', content: '你只输出 JSON 数组。' },
         { role: 'user', content: prompt },
-      ], { maxTokens: 4096, temperature: 0.15, timeoutMs: 240_000 })
+      ], {
+        maxTokens: 8192,
+        temperature: 0.15,
+        timeoutMs: 240_000,
+        extraBody: { chat_template_kwargs: { enable_thinking: false } },
+      })
       const arr = extractJsonArray(raw)
       if (!arr) { reason = 'json-parse-failed'; continue }
       okBatches += 1
