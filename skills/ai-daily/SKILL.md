@@ -24,7 +24,7 @@ description: >
 # 在 explorateur 仓库根运行
 
 # ① 出报（默认 48 小时窗口；LLM 改写走网关；门禁红即非零退出）
-pnpm exec node --import tsx skills/ai-daily/scripts/build_daily.mjs --out examples/ai-daily/demo
+pnpm exec tsx skills/ai-daily/scripts/build_daily.mjs --out examples/ai-daily/demo
 
 # ② 截 PNG 预览（超长详情页可切片：--slice 1900）
 pnpm preview:daily \
@@ -38,7 +38,7 @@ pnpm preview:daily \
 **周报不是「日报换个报头」。** 日报回答「今天发生了什么」，所以是条目流；周报回答「这一周到底发生了什么、意味着什么」，所以是**归纳**：头版 = 本周头条 3 段 + 本周数字 + 本周要闻 6 条 + 本周脉络 2 条；六个栏目版每版 2–3 条「本周主线」，每条是一段 100–140 字的综述，后面挂支撑报道的链接。**不画各版条目数柱状图，也不把几百条一句话铺成版面**——条目数不是信息（2026-12-05 首版就是 245 条清单 + 柱状图，用户的原话是「带不来任何的实际信息」）。
 
 ```bash
-pnpm exec node --import tsx skills/ai-daily/scripts/build_daily.mjs --hours 168 --edition weekly [--lead <原文链接>]
+pnpm exec tsx skills/ai-daily/scripts/build_daily.mjs --hours 168 --edition weekly [--lead <原文链接>]
 ```
 
 - **时间窗要显式给**：`--hours 168` 是「过去 7 天」。脚本不按版别自动改窗口——一周从哪一刻算起是编辑决定，不该由脚本猜。
@@ -60,8 +60,8 @@ pnpm exec node --import tsx skills/ai-daily/scripts/build_daily.mjs --hours 168 
 
 这条产线**每天都跑**，所以顺序与核对点写死在这里，不靠记忆：
 
-1. **出报**：`pnpm exec node --import tsx skills/ai-daily/scripts/build_daily.mjs`。日志要读三行——信源可达家数、相关性闸收录/过滤数、改写批次数。任一行异常先查那一层，不要直接看版面。
-2. **门禁**：`build_daily.mjs` 末尾已经跑 `check_daily.mjs`，红即退出码 1。也可单独跑 `pnpm exec node --import tsx skills/ai-daily/scripts/check_daily.mjs`（反向验证自检）。
+1. **出报**：`pnpm exec tsx skills/ai-daily/scripts/build_daily.mjs`。日志要读三行——信源可达家数、相关性闸收录/过滤数、改写批次数。任一行异常先查那一层，不要直接看版面。
+2. **门禁**：`build_daily.mjs` 末尾已经跑 `check_daily.mjs`，红即退出码 1。也可单独跑 `pnpm exec tsx skills/ai-daily/scripts/check_daily.mjs`（反向验证自检）。
 3. **单测**：`pnpm vitest run skills/ai-daily/test/`（判据自己也要被验）。
 4. **预览**：`pnpm preview:daily --dir <产物目录> --all --slice 1900`。脚本会**先清掉上一轮的预览图**（只删自己产的 `.png` 与 `_*.html`）——留着旧切片，人眼核验时打开的可能是上一轮的版面。切片看内容、整页长图看整体节奏，两个都要看。
 5. **人眼过一遍**（**不可跳过**）：打开 PNG 看头版 + 每个详情页。门禁只管「一致」，亲眼看负责「正确」——版面塌了、摘要答非所问、条目读起来像抓取日志、混进了与 AI 无关的新闻，只有看图才发现得了。
@@ -182,7 +182,7 @@ pnpm exec node --import tsx skills/ai-daily/scripts/build_daily.mjs --hours 168 
 
 ### 反向验证
 
-`pnpm exec node --import tsx skills/ai-daily/scripts/check_daily.mjs` — 20 条断言：
+`pnpm exec tsx skills/ai-daily/scripts/check_daily.mjs` — 20 条断言：
 
 - **第一条是好数据放行**（纪律：坏数据测试只能证明「能抓到坏」，证明不了「没把好的也一起抓了」）。
 - 随后**十七个凿洞逐个必须被抓**：台账缺失 / 详情页缺失 / 台账外链接 / 条目被删 / 同一条落进两个版 / 数字卡被改 / 占位文本 / 失败信源写成 0 条 / 头版漏索引 / 摘要超长 / 弯引号残留 / 被过滤条目泄漏 / 摘要写成信源视角 / 摘要写成抓取元信息 / 摘要写成议程描述 / 头版导语写成信源视角 / 元信息行印社区热度。

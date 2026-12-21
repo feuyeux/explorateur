@@ -27,13 +27,13 @@ LLM 写目标语中性摘要 + 中文对照 → 每语种一页 + 内嵌当日�
 ## 一条线跑通
 
 ```bash
-# 在 explorateur 仓库根运行（必须带 --import tsx：脚本引用 core 的 TS 模块）
+# 在 explorateur 仓库根运行（用 tsx 运行：脚本引用 core 的 TS 模块）
 
 # ① 出报（默认 24h 窗；抓取 → 聚簇 → 改写 → 音频 → 渲染 → 门禁；红即退出码 1）
-pnpm exec node --import tsx skills/objective-news/scripts/build_news.mjs
+pnpm exec tsx skills/objective-news/scripts/build_news.mjs
 
 # ② 门禁反向验证（好数据先过，再逐个凿洞，每个都必须被抓）
-pnpm exec node --import tsx skills/objective-news/scripts/check_news.mjs
+pnpm exec tsx skills/objective-news/scripts/check_news.mjs
 
 # ③ 版面截图预览（人眼核验口）
 pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
@@ -106,7 +106,7 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 
 ### 反向验证
 
-`pnpm exec node --import tsx skills/objective-news/scripts/check_news.mjs` — selftest：
+`pnpm exec tsx skills/objective-news/scripts/check_news.mjs` — selftest：
 先合成一棵**好树**必须 PASS，再逐个凿洞（删台账 / 删页 / 漏索引 / 伪造链接 / 条目错位 / 改计数 /
 占位文本 / 失败写成 0 / 摘要超长 / 信源视角 / HTML 残留 / 超时间窗 / RTL 错 / 音频缺失 / 失败却有 audio 标签 /
 立场徽章缺失）每个都必须 FAIL。
@@ -157,7 +157,7 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 
 拥有模块：（无）
 
-本 skill 是**纯说明书 + 脚本**（Node ESM 在 `scripts/` 里，配合 core 的 TS 模块以 `--import tsx` 运行），
+本 skill 是**纯说明书 + 脚本**（Node ESM 在 `scripts/` 里，配合 core 的 TS 模块以 tsx 运行），
 不拥有任何 `packages/` 模块。RSS/Atom 解析消费 ownership.json 里 library 段登记的 feed 模块
 （与 `ai-daily` 共用，ai-daily 的 fetch.mjs 同样改吃它）；语种属性读 languages/ 注册表；
 音频合成走 core 的 tts 模块；浏览器探测走 platform resolver——均不另写第二份。
