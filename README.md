@@ -71,6 +71,7 @@ pnpm exec feuille grammar render skills/grammar-atlas/assets/example/progressive
 | `core.themes` | 教学视频垂域主题匹配器（`feuille theme match` 直调） | karaoke + poster |
 | `core.grid` | 帧网格吸附（时长向上吸附到整帧 / 帧数换算） | karaoke + music-annotate |
 | `core.dsp` | 自写 FFT（radix-2 + Bluestein 任意 N）与 WAV 读取 | bgm + music-annotate |
+| `core.feed` | RSS/Atom 容错解析与文本清洗（零 XML 依赖） | ai-daily + objective-news |
 
 ### infrastructure（与业务无关的底座）
 

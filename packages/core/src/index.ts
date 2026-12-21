@@ -51,6 +51,8 @@ export * as scene_audio from './scene_audio.js'
 export * as lesson from './lesson.js'
 export * as themes from './themes.js'
 
+export * as feed from './feed.js'
+
 export * as skillCatalog from './skill_catalog.js'
 export { parseAtlas } from './grammar/schema.js'
 export { renderAtlas } from './grammar/render.js'

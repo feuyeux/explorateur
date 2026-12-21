@@ -14,7 +14,8 @@
     "eval": "node --import tsx packages/eval/src/index.ts",
     "preview:daily": "node --import tsx skills/ai-daily/scripts/preview.mjs",
     "check:skills": "vitest run skills/ packages/gate/test/skills packages/core/test/skill_catalog packages/core/test/grammar packages/cli/test/skills packages/dsh-plugin/test/plugin-parity",
-    "verify": "pnpm --silent typecheck && pnpm --silent test"
+    "verify": "pnpm --silent typecheck && pnpm --silent test",
+    "preview:news": "node --import tsx skills/objective-news/scripts/preview.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
