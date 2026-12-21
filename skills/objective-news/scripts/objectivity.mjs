@@ -65,6 +65,7 @@ export function usableMaterial(raw) {
 
 /**
  * 台账与页面共用的摘要选取口径（两端必须同一函数）：
+ *   中文对照优先中文摘要 summaryZh；被拒/缺失时退为中文标题直译 titleZh（保证每条都有中文对照）。
  * 合格则显示，不合格返回空串（留白）。
  */
 export function displaySummaries(item) {
@@ -73,20 +74,36 @@ export function displaySummaries(item) {
     if (!s || degenerate(s) || metaPerspective(s).hit) return ''
     return s
   }
-  return { native: pick(item?.summaryNative), zh: pick(item?.summaryZh) }
+  const zh = pick(item?.summaryZh) || pick(item?.titleZh)
+  return { native: pick(item?.summaryNative), zh }
 }
 
 // ─────────────────────────────────────────────────────── 数字可溯（grounded）
 
 const SCALE_WORDS = new Map([
   ['thousand', 3], ['million', 6], ['billion', 9], ['trillion', 12],
+  ['тыс', 3], ['млн', 6], ['млрд', 9], ['трлн', 12],
+  ['mila', 3], ['mille', 3], ['milioni', 6], ['miliardo', 9], ['miliardi', 9],
+  ['천', 3], ['만', 4], ['억', 8], ['조', 12],
+  ['हज़ार', 3], ['हजार', 3], ['लाख', 5], ['करोड़', 7],
+  ['ألف', 3], ['الف', 3], ['مليون', 6], ['مليار', 9],
+  ['אלף', 3], ['מיליון', 6], ['מיליארד', 9],
+  ['χιλ', 3], ['εκατ', 6], ['δισ', 9],
   ['千', 3], ['万', 4], ['萬', 4], ['亿', 8], ['億', 8], ['兆', 12],
 ])
 const SCALE_LETTERS = new Map([['k', 3], ['m', 6], ['b', 9], ['t', 12]])
-const NUM_TOKEN = /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)([ \t\-–—/]*)(billion|million|trillion|thousand|[kmbtKM]|[亿億万萬兆千])?/gi
+// 量级词支持复合量级（中文「万亿」= 10^12、韩语「천만」= 10^7）与多语种常用缩写——
+// 实测日语「150兆円」→「150万亿日元」、俄语「34,9 тыс.」→「3.49万」、韩语「5천만원」→「5000万韩元」
+// 在对账时对不上（2026-12-21）。数值串支持欧式小数逗号（34,9 = 34.9）。
+const NUM_TOKEN = /(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)([ \t\-–—/]*)(thousand|million|billion|trillion|mila|mille|milioni|miliardo|miliardi|тыс|млн|млрд|трлн|[천만억조]+|हज़ार|हजार|लाख|करोड़|ألف|الف|مليون|مليار|אלף|מיליון|מיליארד|χιλ|εκατ|δισ|[kmbtKM]|[亿億万萬兆千]+)?/gi
 
+/** 分位符归一：千分位逗号与空格（含 NBSP / 窄空格）都去掉——俄语「1 696」/ 法语「1 000」。 */
 function stripGrouping(s) {
-  return s.replace(/(\d),(\d{3})(?=\D|$)/g, '$1$2')
+  let t = String(s ?? '')
+  for (let i = 0; i < 3; i++) {
+    t = t.replace(/(\d)[,\u00A0\u202F\u2009 ](\d{3})(?=\D|$)/g, '$1$2')
+  }
+  return t
 }
 
 function scaled(raw, pow) {
@@ -97,38 +114,90 @@ function scaled(raw, pow) {
   return (digits * 10n ** BigInt(exp)).toString()
 }
 
-/** 抽出数值 token：{ raw, value, hasScale }。 */
+/** 抽出数值 token：{ raw, value, hasScale, index }。 */
 export function numericTokens(text) {
   const out = []
   const s = String(text ?? '')
   const re = new RegExp(NUM_TOKEN.source, 'gi')
   let m
   while ((m = re.exec(s)) !== null) {
-    const raw = stripGrouping(m[1])
+    let raw = stripGrouping(m[1])
+    if (raw.includes(',')) raw = raw.replace(',', '.')
     const word = m[3]
     let pow = 0
     if (word) {
       const lw = word.toLowerCase()
       if (SCALE_WORDS.has(lw)) pow = SCALE_WORDS.get(lw)
       else if (SCALE_LETTERS.has(lw) && word.length === 1) pow = SCALE_LETTERS.get(lw)
+      else if (/^[亿億万萬兆千]+$/.test(word) || /^[천만억조]+$/.test(word)) {
+        // 复合量级（中文 万亿 / 韩语 천만）：按位相连相乘（指数相加）
+        pow = [...word].reduce((n, ch) => n + (SCALE_WORDS.get(ch) ?? 0), 0)
+      }
     }
-    out.push({ raw, value: pow > 0 ? scaled(raw, pow) : raw, hasScale: pow > 0 })
+    out.push({ raw, value: pow > 0 ? scaled(raw, pow) : raw, hasScale: pow > 0, index: m.index })
   }
   return out
 }
 
+// 12 个语种的月份名——按 1..12 分键，每键是该语种该月的各种写法（主格/属格、
+// 带不带重音）——中文「N 月」允许对账到原文对应语种的月份名
+// （2026-12-21 实测 10 条未改写里 8 条死于月份不等价）。
+// 用对象而非数组：变体多寡不同，数组下标会错位（实测踩过）。
+const MONTHS = {
+  en: { 1: ['january'], 2: ['february'], 3: ['march'], 4: ['april'], 5: ['may'], 6: ['june'], 7: ['july'], 8: ['august'], 9: ['september'], 10: ['october'], 11: ['november'], 12: ['december'] },
+  de: { 1: ['januar'], 2: ['februar'], 3: ['märz', 'maerz'], 4: ['april'], 5: ['mai'], 6: ['juni'], 7: ['juli'], 8: ['august'], 9: ['september'], 10: ['oktober'], 11: ['november'], 12: ['dezember'] },
+  fr: { 1: ['janvier'], 2: ['février', 'fevrier'], 3: ['mars'], 4: ['avril'], 5: ['mai'], 6: ['juin'], 7: ['juillet'], 8: ['août', 'aout'], 9: ['septembre'], 10: ['octobre'], 11: ['novembre'], 12: ['décembre', 'decembre'] },
+  es: { 1: ['enero'], 2: ['febrero'], 3: ['marzo'], 4: ['abril'], 5: ['mayo'], 6: ['junio'], 7: ['julio'], 8: ['agosto'], 9: ['septiembre', 'setiembre'], 10: ['octubre'], 11: ['noviembre'], 12: ['diciembre'] },
+  ru: { 1: ['января', 'январь', 'январе'], 2: ['февраля', 'февраль', 'феврале'], 3: ['марта', 'март', 'марте'], 4: ['апреля', 'апрель', 'апреле'], 5: ['мая', 'май', 'мае'], 6: ['июня', 'июнь', 'июне'], 7: ['июля', 'июль', 'июле'], 8: ['августа', 'август', 'августе'], 9: ['сентября', 'сентябрь', 'сентябре'], 10: ['октября', 'октябрь', 'октябре'], 11: ['ноября', 'ноябрь', 'ноябре'], 12: ['декабря', 'декабрь', 'декабре'] },
+  el: { 1: ['ιανουαρίου', 'ιανουάριος'], 2: ['φεβρουαρίου', 'φεβρουάριος'], 3: ['μαρτίου', 'μάρτιος'], 4: ['απριλίου', 'απρίλιος'], 5: ['μαΐου', 'μάιος'], 6: ['ιουνίου', 'ιούνιος'], 7: ['ιουλίου', 'ιούλιος'], 8: ['αυγούστου', 'αύγουστος'], 9: ['σεπτεμβρίου', 'σεπτέμβριος'], 10: ['οκτωβρίου', 'οκτώβριος'], 11: ['νοεμβρίου', 'νοέμβριος'], 12: ['δεκεμβρίου', 'δεκέμβριος'] },
+  hi: { 1: ['जनवरी'], 2: ['फरवरी', 'फ़रवरी'], 3: ['मार्च'], 4: ['अप्रैल'], 5: ['मई'], 6: ['जून'], 7: ['जुलाई'], 8: ['अगस्त'], 9: ['सितंबर', 'सितम्बर'], 10: ['अक्टूबर', 'अक्तूबर'], 11: ['नवंबर', 'नवम्बर'], 12: ['दिसंबर', 'दिसम्बर'] },
+  ar: { 1: ['يناير'], 2: ['فبراير'], 3: ['مارس'], 4: ['أبريل', 'ابريل'], 5: ['مايو'], 6: ['يونيو'], 7: ['يوليو'], 8: ['أغسطس', 'اغسطس'], 9: ['سبتمبر'], 10: ['أكتوبر', 'اكتوبر'], 11: ['نوفمبر'], 12: ['ديسمبر'] },
+  he: { 1: ['ינואר'], 2: ['פברואר'], 3: ['מרץ', 'מרס'], 4: ['אפריל'], 5: ['מאי'], 6: ['יוני'], 7: ['יולי'], 8: ['אוגוסט'], 9: ['ספטמבר'], 10: ['אוקטובר'], 11: ['נובמבר'], 12: ['דצמבר'] },
+  ja: { 1: ['1月'], 2: ['2月'], 3: ['3月'], 4: ['4月'], 5: ['5月'], 6: ['6月'], 7: ['7月'], 8: ['8月'], 9: ['9月'], 10: ['10月'], 11: ['11月'], 12: ['12月'] },
+  ko: { 1: ['1월'], 2: ['2월'], 3: ['3월'], 4: ['4월'], 5: ['5월'], 6: ['6월'], 7: ['7월'], 8: ['8월'], 9: ['9월'], 10: ['10월'], 11: ['11월'], 12: ['12월'] },
+  it: { 1: ['gennaio'], 2: ['febbraio'], 3: ['marzo'], 4: ['aprile'], 5: ['maggio'], 6: ['giugno'], 7: ['luglio'], 8: ['agosto'], 9: ['settembre'], 10: ['ottobre'], 11: ['novembre'], 12: ['dicembre'] },
+}
+
+function sourceHasMonth(src, n, langId) {
+  const names = [...(MONTHS[langId]?.[n] ?? []), ...(MONTHS.en[n] ?? [])]
+  const lower = src.toLowerCase()
+  return names.some((name) => src.includes(name) || lower.includes(name))
+}
+
 /**
  * 数字对账：模型输出里的每个数字都必须在原文（标题 + 摘要）里找到。
- * 精确等值：逐字符出现，或带量级的精确数值相等（22 亿 == $2.2B）。
- * 量级写错（177B 说成 177 亿）仍然被抓。多语种量级词（如印地语 लाख/करोड़）
- * 不在词表 → 保守判不合格、整条退回原文标题（不修补）。
+ * 精确等值：逐字符出现，或带量级的精确数值相等（22 亿 == $2.2B、「150万亿」==「150兆」）。
+ * 量级写错（177B 说成 177 亿）仍然被抓。
+ * 中文「N 月」允许对账到原文对应语种的月份名（只豁免紧跟月字的那一次 token）。
+ * 多语种量级词（印地语 लाख/करोड़ 等）不在词表 → 保守判不合格。
  */
-export function grounded(text, sourceText) {
-  const src = String(sourceText ?? '')
+export function grounded(text, sourceText, { langId = null } = {}) {
+  // 「triple-0」是英语里对报警号码 000 的文字写法，等价于数字 000（2026-12-21 实测）
+  const src = String(sourceText ?? '').replace(/\btriple[- ]0\b/gi, '000')
   const srcNorm = stripGrouping(src)
   const srcValues = new Set(numericTokens(src).map((t) => t.value))
+  const s = String(text ?? '')
+  const monthIdx = new Set()
+  const monthRe = /(\d{1,2})\s*月/g
+  let mm
+  while ((mm = monthRe.exec(s)) !== null) {
+    const n = Number(mm[1])
+    if (n >= 1 && n <= 12 && sourceHasMonth(src, n, langId)) monthIdx.add(mm.index)
+  }
+  // 月份区间「1—11月」：两端数字都允许对账到原文月份（январе-ноябре）
+  const rangeRe = /(\d{1,2})\s*[-–—~至到]\s*(\d{1,2})\s*月/dg
+  let rm
+  while ((rm = rangeRe.exec(s)) !== null) {
+    const a = Number(rm[1])
+    const b = Number(rm[2])
+    if (a >= 1 && a <= 12 && b >= 1 && b <= 12 && sourceHasMonth(src, a, langId) && sourceHasMonth(src, b, langId)) {
+      monthIdx.add(rm.indices[1][0])
+      monthIdx.add(rm.indices[2][0])
+    }
+  }
   const missing = []
-  for (const t of numericTokens(text)) {
+  for (const t of numericTokens(s)) {
+    if (monthIdx.has(t.index)) continue
     if (t.hasScale) {
       if (srcValues.has(t.value)) continue
       missing.push(t.raw)

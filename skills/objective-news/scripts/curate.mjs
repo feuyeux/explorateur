@@ -99,13 +99,98 @@ const LANG_HINT = {
   he: 'Hebrew (עברית)', ja: 'Japanese (日本語)', ko: 'Korean (한국어)', it: 'Italian (Italiano)',
 }
 
+/** 把模型对一条的输出过机器闸后落到台账条目上。 */
+function applyGot(target, item, got, langId) {
+  const titleZh = normalizeQuotes(String(got?.titleZh ?? '')).trim()
+  const native = normalizeQuotes(String(got?.summaryNative ?? '')).trim()
+  const zh = normalizeQuotes(String(got?.summaryZh ?? '')).trim()
+  const srcText = `${item.title} ${item.summary ?? ''}`
+  // 中文标题直译：独立对账（只对标题），即使摘要被拒也要留给读者一条中文对照
+  if (titleZh) {
+    const gt = grounded(titleZh, item.title, { langId })
+    if (gt.ok && !metaPerspective(titleZh).hit && !degenerate(titleZh)) {
+      target.titleZh = titleZh.slice(0, 60).trim()
+    } else if (!target.fallback) {
+      target.fallback = gt.ok ? `meta-perspective:${metaPerspective(titleZh).id}` : `title-ungrounded:${gt.missing.join(',')}`
+    }
+  }
+  if (!native && !zh) {
+    if (!target.fallback) target.fallback = 'missing-item'
+    return
+  }
+  const g1 = grounded(native, srcText, { langId })
+  const g2 = grounded(zh, srcText, { langId })
+  if (!g1.ok || !g2.ok) {
+    target.fallback = `ungrounded:${[...g1.missing, ...g2.missing].join(',')}`
+    return
+  }
+  const mpN = metaPerspective(native)
+  const mpZ = metaPerspective(zh)
+  if (mpN.hit || mpZ.hit) {
+    target.fallback = `meta-perspective:${mpN.hit ? mpN.id : mpZ.id}`
+    return
+  }
+  if (native && !degenerate(native)) target.summaryNative = native.slice(0, 200).trim()
+  if (zh && !degenerate(zh)) target.summaryZh = zh.slice(0, 80).trim()
+  if (target.summaryNative || target.summaryZh) target.fallback = null
+}
+
+/**
+ * 中文对照补全轮：首轮摘要被拒但中文标题也没出来的条目，再单独请求一次「只把标题
+ * 翻成中文」。保证每条新闻都有中文对照（用户口径：中文对照要完整）。
+ */
+async function retryMissingChinese(out, cfg) {
+  const missing = out.filter((c) => !c.summaryZh && !c.titleZh)
+  if (!missing.length) return 0
+  const byLang = new Map()
+  for (const c of missing) {
+    if (!byLang.has(c.langId)) byLang.set(c.langId, [])
+    byLang.get(c.langId).push(c)
+  }
+  let fixed = 0
+  for (const [langId, list] of byLang) {
+    const numbered = list.map((c, j) => ({ n: j + 1, title: c.title }))
+    const prompt = [
+      '把下面每条新闻标题翻译成简体中文（只翻译标题，不改写、不扩写）。',
+      '规则：数字逐字保留原样；月份名写成 N 月；只输出 JSON 数组。',
+      '输入：',
+      JSON.stringify(numbered),
+      '输出格式：',
+      JSON.stringify([{ n: 1, titleZh: '中文标题' }]),
+    ].join('\n')
+    try {
+      const raw = await chatWithRetry(cfg, [
+        { role: 'system', content: '你只输出 JSON 数组。' },
+        { role: 'user', content: prompt },
+      ], { maxTokens: 2048, temperature: 0.1, timeoutMs: 120_000, extraBody: { chat_template_kwargs: { enable_thinking: false } } })
+      const arr = extractJsonArray(raw)
+      if (!arr) continue
+      const byN = new Map(arr.map((x) => [Number(x.n), x]))
+      for (const [j, c] of list.entries()) {
+        const got = byN.get(j + 1)
+        const titleZh = normalizeQuotes(String(got?.titleZh ?? '')).trim()
+        if (!titleZh) continue
+        const gt = grounded(titleZh, c.title, { langId })
+        if (gt.ok && !metaPerspective(titleZh).hit && !degenerate(titleZh)) {
+          c.titleZh = titleZh.slice(0, 60).trim()
+          c.fallback = null
+          fixed += 1
+        }
+      }
+    } catch {
+      // 补全轮失败不抛：条目保持无中文对照，门禁会红（让缺中文可见，而不是静默）
+    }
+  }
+  return fixed
+}
+
 /**
  * 批量改写：按语种分批（每批最多 10 条），串行（网关是本地 vLLM，同 ai-daily：
  * 并发会饿死）。输入 items（已选稿），输出新数组带 summaryNative / summaryZh / fallback。
  */
 export async function curate(items, opts = {}) {
   const cfg = opts.cfg ?? gatewayConfig()
-  const out = items.map((c) => ({ ...c, summaryNative: null, summaryZh: null, fallback: null }))
+  const out = items.map((c) => ({ ...c, titleZh: null, summaryNative: null, summaryZh: null, fallback: null }))
   const indexOf = new Map(items.map((c, i) => [c.id, i]))
   if (!cfg.available) {
     for (const c of out) c.fallback = 'gateway-unavailable'
@@ -141,8 +226,9 @@ export async function curate(items, opts = {}) {
       '严格规则：',
       `1. summaryNative 用 ${langName} 写（与原文同语种），一句话或两句话，≤160 字符；概括发生了什么（谁/何时/何地/做了什么）。`,
       '2. summaryZh 用简体中文写一句话对照摘要，≤50 个汉字。',
+      '2b. titleZh 用简体中文直译标题（≤40 字）：数字逐字保留阿拉伯数字原样；标题里的月份名写成 N 月；不增删信息。',
       '3. 只做压缩/翻译，不得补充素材没有的事实、数字、人名、机构名或结论；不得评论、推测、预测。',
-      '4. 输出里的任何数字必须在 title 或 detail 中原样出现；素材没有数字就不要写数字。',
+      '4. 输出里的任何数字必须在 title 或 detail 中原样出现；素材没有数字就不要写数字；日期里的月份写 N 月（允许）。',
       '5. 禁止以「本文/文章/报道/内容/This article/The report」为主语描述信源自述；写新闻本身。',
       '6. 不要写「据报道」「消息称」开头的套话——直接写发生了什么。',
       '7. detail 为空时只根据 title 概括；若标题信息极少，summaryNative 就写一句话的朴素事实，summaryZh 写对应中文，不要编造。',
@@ -150,7 +236,7 @@ export async function curate(items, opts = {}) {
       '输入：',
       JSON.stringify(numbered),
       '输出格式：',
-      JSON.stringify([{ n: 1, summaryNative: '...', summaryZh: '...' }]),
+      JSON.stringify([{ n: 1, titleZh: '中文标题直译', summaryNative: '...', summaryZh: '...' }]),
     ].join('\n')
     try {
       const raw = await chatWithRetry(cfg, [
@@ -169,26 +255,7 @@ export async function curate(items, opts = {}) {
       for (const [j, c] of list.entries()) {
         const idx = indexOf.get(c.id)
         if (idx === undefined) continue
-        const got = byN.get(j + 1)
-        const native = normalizeQuotes(String(got?.summaryNative ?? '')).trim()
-        const zh = normalizeQuotes(String(got?.summaryZh ?? '')).trim()
-        if (!native && !zh) { out[idx].fallback = 'missing-item'; continue }
-        const srcText = `${c.title} ${c.summary ?? ''}`
-        const g1 = grounded(native, srcText)
-        const g2 = grounded(zh, srcText)
-        if (!g1.ok || !g2.ok) {
-          out[idx].fallback = `ungrounded:${[...g1.missing, ...g2.missing].join(',')}`
-          continue
-        }
-        const mpN = metaPerspective(native)
-        const mpZ = metaPerspective(zh)
-        if (mpN.hit || mpZ.hit) {
-          out[idx].fallback = `meta-perspective:${mpN.hit ? mpN.id : mpZ.id}`
-          continue
-        }
-        if (native && !degenerate(native)) out[idx].summaryNative = native.slice(0, 200)
-        if (zh && !degenerate(zh)) out[idx].summaryZh = zh.slice(0, 80)
-        if (!out[idx].summaryNative && !out[idx].summaryZh) out[idx].fallback = 'empty-summary'
+        applyGot(out[idx], c, byN.get(j + 1), langId)
       }
     } catch (e) {
       reason = String(e.message ?? e)
@@ -196,6 +263,8 @@ export async function curate(items, opts = {}) {
     done += 1
     if (opts.onProgress) opts.onProgress(done, batches.length)
   }
+
+  await retryMissingChinese(out, cfg)
 
   return {
     items: out,

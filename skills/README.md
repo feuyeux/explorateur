@@ -31,7 +31,7 @@ pnpm exec feuille skill show lesson-scene --json
 | 配乐 | 单独制作音乐并测量增益 | [bgm-bed](bgm-bed/SKILL.md) |
 | 足球周报 | 球队近况与联赛排名，静态多页 | [league-weekly-report](league-weekly-report/SKILL.md) |
 | AI 日报或周报 | 来源台账、新闻去重与版面 | [ai-daily](ai-daily/SKILL.md) |
-| 12 语客观新闻 | 每日 24h 窗、目标语 + 中文对照、网页内嵌 TTS 旁白 | [objective-news](objective-news/SKILL.md) |
+| 12 语客观新闻 | 每日 24h 窗、目标语 + 中文对照、来源台账与网页版面 | [objective-news](objective-news/SKILL.md) |
 | 发布文案 | 交付本地稿件 | [publish-copy](publish-copy/SKILL.md) |
 | 发布清单、草稿或投稿 | 指定平台和目标状态，先做本地检查 | [multilingual-video-publishing](multilingual-video-publishing/SKILL.md) |
 
@@ -41,10 +41,10 @@ pnpm exec feuille skill show lesson-scene --json
 
 | 层 | Cluster A 海报驱动 | Cluster B 实拍驱动 | Cluster C 真实录音驱动 | Cluster D 周报版面 | Cluster E AI 日报版面 | Cluster F 12 语客观新闻 | 完成判据 |
 |---|---|---|---|---|---|---|---|
-| 画面层 | `one-page-poster` → `karaoke-video`（单卡片）或 `storyteller-video`（多幕评书）或 `phrase-series`（短语句式系列） | `multilingual-video-poetry` | `music-annotate-video`（乐谱/录音对齐 + 音符和弦标注） | `league-weekly-report`（6 页 HTML → 1080×1440 PNG） | `ai-daily`（头版 + 6 版详情 HTML） | `objective-news`（12 语网页：总览 + 各语种版面） | build 退出 0 + `verify_sync` 全过（A）/ 母版与字幕验收（B）/ 逐场景对账 0 帧 + 含墨扫描 + `validate-facts` 全过（C）/ `check_pages` 全过（D）/ `check_daily` / `check_weekly` 全过（E）/ `check_news` 15 项 + selftest 16 凿洞全过（F） |
-| 音频层 | `bgm-bed`（各线读同一条床，压法不同） | 同左 | 真实录音摘录 + TTS 旁白（**不生成床**；旁白期 ducking） | **不适用**（静态版面，无音轨） | **不适用**（静态版面，无音轨） | 网页内嵌 TTS 头条旁白（`gen_audio.mjs`，core.tts） | `gen_bgm` 判据全绿，床长 ≥ 成片时长（A/B）/ `audio.tracks[]` 偏移与 envelope 实测，聆听段全电平（C） |
+| 画面层 | `one-page-poster` → `karaoke-video`（单卡片）或 `storyteller-video`（多幕评书）或 `phrase-series`（短语句式系列） | `multilingual-video-poetry` | `music-annotate-video`（乐谱/录音对齐 + 音符和弦标注） | `league-weekly-report`（6 页 HTML → 1080×1440 PNG） | `ai-daily`（头版 + 6 版详情 HTML） | `objective-news`（12 语网页：总览 + 各语种版面） | build 退出 0 + `verify_sync` 全过（A）/ 母版与字幕验收（B）/ 逐场景对账 0 帧 + 含墨扫描 + `validate-facts` 全过（C）/ `check_pages` 全过（D）/ `check_daily` / `check_weekly` 全过（E）/ `check_news` 15 项 + selftest 15 凿洞全过（F） |
+| 音频层 | `bgm-bed`（各线读同一条床，压法不同） | 同左 | 真实录音摘录 + TTS 旁白（**不生成床**；旁白期 ducking） | **不适用**（静态版面，无音轨） | **不适用**（静态版面，无音轨） | **不适用**（静态网页，无音轨） | `gen_bgm` 判据全绿，床长 ≥ 成片时长（A/B）/ `audio.tracks[]` 偏移与 envelope 实测，聆听段全电平（C） |
 | 混后验收 | 床位 15–18 dB · 连续性 ≥ −45 dBFS · 平稳性 ≤ 12 dB · LUFS 配比 ≥ 8 dB | 同左（侧链压法） | −14 LUFS / TP −1.5 / LRA 11 · 音画流差 <50ms | **不适用**；改判：每页数字可溯源 + 底色实测 + 降级显式标注 | **不适用**；改判：摘要可溯源 + 数字逐字对账 + 失败信源显示为「失败」 | **不适用**；改判：摘要可溯源 + 数字对账 + 失败信源显示「失败」+ 立场逐条徽章 | 五项全过（A/B）/ 响度与音画差全过（C），数字记进项目文档 / `check_pages` 全过（D）/ `check_daily` 27 项全过（E） |
-| 收尾层 | `publish-copy`：竖屏 → 小红书/抖音，横屏 → B站 | 同左 | 同左 + 制作信息页（credit 卡长固定、数字实测） | 同左 + `publish/facts.json` 数字溯源表 | 同左 + `items.json` 机读台账（每条带来源与原文链接） | 同左 + `items.json` 台账（每条带来源地址与摘要）；无发布词线 | 每平台一份 `publish/*.md` + no-hard-wrap 自检 0 违规；C 另需 `facts/sources` 校验 0 错；D 另需 `build_publish_facts` 产表 |
+| 收尾层 | `publish-copy`：竖屏 → 小红书/抖音，横屏 → B站 | 同左 | 同左 + 制作信息页（credit 卡长固定、数字实测） | 同左 + `publish/facts.json` 数字溯源表 | 同左 + `items.json` 机读台账（每条带来源与原文链接） | 同左 + `items.json` 台账（每条带来源地址、摘要与中文对照）；无发布词线 | 每平台一份 `publish/*.md` + no-hard-wrap 自检 0 违规；C 另需 `facts/sources` 校验 0 错；D 另需 `build_publish_facts` 产表 |
 | 发布执行 | `multilingual-video-publishing` | 同左 | 同左 | 同左（**多图笔记发布器未实现**——本 skill 只出素材与发布词） | 同左（**多图发布器未实现**——本 skill 只出日报版面） | 无（只出本地网页；要发布转 `multilingual-video-publishing`，未接） | 需用户明确指令，agent 不自动碰；平台回列表核验通过 |
 
 细则各归各的 SKILL.md / field notes，本表只定「到哪才算完」。

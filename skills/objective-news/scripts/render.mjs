@@ -5,6 +5,7 @@
 // RTL 语种（ar/he）整版 dir="rtl"；字一律走字体栈渲染（不拿成像库画字）。
 import { data } from '../../../packages/core/src/index.ts'
 import { STANCE_LABEL } from './sources.mjs'
+import { displaySummaries } from './objectivity.mjs'
 
 export function esc(s) {
   return String(s ?? '')
@@ -51,10 +52,6 @@ body{margin:0;background:#f4f1ea;color:#1c1b19;line-height:1.55}
 .masthead h1{margin:0;font-size:30px;letter-spacing:.5px}
 .masthead .native{font-size:18px;opacity:.75}
 .masthead .date{margin-inline-start:auto;font-size:13px;opacity:.7}
-.audio-box{background:#fff;border:1px solid #d9d2c3;border-radius:8px;padding:10px 12px;margin-bottom:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.audio-box audio{flex:1;min-width:220px}
-.audio-cap{font-size:12px;opacity:.7}
-.audio-fail{font-size:12px;color:#9a2b17}
 .country{margin:22px 0 8px;font-size:17px;font-weight:700;border-inline-start:4px solid #b23a2b;padding-inline-start:8px}
 .country small{font-weight:400;opacity:.6;font-size:12px;margin-inline-start:6px}
 .item{background:#fff;border:1px solid #e2dccf;border-radius:8px;padding:12px 14px;margin:10px 0}
@@ -101,8 +98,9 @@ ${body}
 
 function itemHtml(it) {
   const stance = STANCE_LABEL[it.stance] ?? it.stance
-  const native = it.summaryNative && it.summaryNative !== 'null' ? clip(it.summaryNative, 200) : ''
-  const zh = it.summaryZh && it.summaryZh !== 'null' ? clip(it.summaryZh, 80) : ''
+  const sums = displaySummaries(it)
+  const native = sums.native ? clip(sums.native, 200) : ''
+  const zh = sums.zh ? clip(sums.zh, 80) : ''
   const also = (it.also ?? []).length
     ? `<div class="also">另有 ${it.also.length} 家报道：${it.also.map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.sourceName)}</a>`).join('、')}</div>`
     : ''
@@ -120,9 +118,6 @@ ${also}
 export function renderEdition(ledger, ed) {
   const m = manifestOf(ed.locale)
   const dir = m.dir === 'rtl' ? 'rtl' : 'ltr'
-  const audioBox = ed.audio?.ok
-    ? `<div class="audio-box"><audio controls preload="none" src="${esc(ed.audio.file)}"></audio><span class="audio-cap">${esc(ed.nativeName)} 头条旁白（自动语音，非真人）</span></div>`
-    : `<div class="audio-box"><span class="audio-fail">本期无音频（${esc(ed.audio?.error ?? '未生成')}）</span></div>`
   const countries = ed.countries.map((co) => {
     const items = co.items ?? []
     const body = items.length
@@ -146,7 +141,6 @@ ${body}
 <span class="native">${esc(ed.nativeName)}</span>
 <span class="date">${esc(ledger.date)} · 最近 ${ledger.windowHours} 小时 · <a class="nav" href="index.html">全部语种</a></span>
 </header>
-${audioBox}
 ${countries}
 <section class="sources">
 <details>
@@ -159,7 +153,7 @@ ${srcRows}
 </details>
 </section>
 <footer class="foot">
-<p>摘要为目标语中性陈述 + 中文对照；标题为原文标题未改动。来源立场标签：公共＝公营广播，国营＝国家所有/国家通讯社，流亡媒体＝注册地不在覆盖国，聚合源＝Google News 本地化 RSS（条目链接为 Google 跳转地址）。</p>
+<p>摘要为目标语中性陈述 + 中文对照（摘要对不上原文数字时退为中文标题直译，保证每条都有中文对照）；标题为原文标题未改动。来源立场标签：公共＝公营广播，国营＝国家所有/国家通讯社，流亡媒体＝注册地不在覆盖国，聚合源＝Google News 本地化 RSS（条目链接为 Google 跳转地址）。</p>
 <p>本期收录 ${ed.counts.items} 条 · 信源可达 ${ed.counts.sourcesOk}/${ed.counts.sourcesTotal} 家 · 生成于 ${esc(fmtDate(ledger.nowMs, { dateStyle: 'medium', timeStyle: 'short' }))}（UTC+8）</p>
 </footer>`
   return pageShell({ lang: ed.langId, dir, title: `${m.label ?? ed.locale} · 客观新闻 ${ledger.date}`, body })
@@ -174,7 +168,7 @@ export function renderIndex(ledger) {
 <span class="cf">${esc(m.flag ?? '')}</span>
 <div class="cl">${esc(m.label ?? ed.locale)}</div>
 <div class="cn">${esc(ed.nativeName)} · ${esc(ed.locale)}</div>
-<div class="cs">${ed.counts.items} 条 · 信源可达 ${ed.counts.sourcesOk}/${ed.counts.sourcesTotal}${ed.audio?.ok ? ' · 含音频' : ''}</div>
+<div class="cs">${ed.counts.items} 条 · 信源可达 ${ed.counts.sourcesOk}/${ed.counts.sourcesTotal}</div>
 ${lead ? `<div class="headline">${esc(clip(lead.title, 42))}</div>` : ''}
 </a>`
   }).join('\n')
@@ -183,7 +177,7 @@ ${lead ? `<div class="headline">${esc(clip(lead.title, 42))}</div>` : ''}
 <h1>12 语客观新闻</h1>
 <span class="date">${esc(ledger.date)} · 最近 ${ledger.windowHours} 小时 · 每语种覆盖使用该语种的前 5 国（不足 5 国如实少列）</span>
 </header>
-<p class="headline">每个语种用它自己的文字，客观展示相应国家的国内时事：目标语标题 + 目标语中性摘要 + 中文对照 + 原文链接 + 内嵌该语种头条旁白。共 ${ledger.counts.items} 条 · 信源可达 ${ledger.counts.sourcesOk}/${ledger.counts.sourcesTotal} 家${ledger.counts.audioFailed ? ` · 音频失败 ${ledger.counts.audioFailed} 语种` : ''}。</p>
+<p class="headline">每个语种用它自己的文字，客观展示相应国家的国内时事：目标语标题 + 目标语中性摘要 + 中文对照 + 原文链接。共 ${ledger.counts.items} 条 · 信源可达 ${ledger.counts.sourcesOk}/${ledger.counts.sourcesTotal} 家。</p>
 <div class="cards">
 ${cards}
 </div>

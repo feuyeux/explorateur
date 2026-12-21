@@ -5,7 +5,7 @@
 //   2. 信源注册表 lint（12 语顺序、locale 有 manifest、每国 ≥1 源、立场合法、id 唯一）
 //   3. 抓取层（夹具喂入，不联网）：时窗 24h / GNews 标题清洗 / 失败 count=null
 //   4. 客观性判据：数字对账、信源视角判定、留白口径
-//   5. 聚类与音频纯函数
+//   5. 聚类纯函数
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -19,18 +19,17 @@ import {
 import { fetchAll, cleanGnewsTitle, normalize } from '../scripts/fetch.mjs'
 import { metaPerspective, degenerate, usableMaterial, displaySummaries, grounded } from '../scripts/objectivity.mjs'
 import { clusterItems, sameStory, scoreCluster } from '../scripts/cluster.mjs'
-import { stripDiacritics, buildNarration, voiceForLocale } from '../scripts/gen_audio.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..', '..')
 
 describe('objective-news 判据自检（反向验证）', () => {
-  test('好数据放行 + 16 个凿洞全部被抓', () => {
+  test('好数据放行 + 15 个凿洞全部被抓', () => {
     const r = selftest()
     expect(r.goodOk, '好数据必须 PASS').toBe(true)
     const missed = r.cases.filter((c) => !c.caught).map((c) => c.name)
     expect(missed, `未被抓的凿洞：${missed.join(', ')}`).toEqual([])
-    expect(r.cases.length).toBe(16)
+    expect(r.cases.length).toBe(15)
     expect(r.allCaught).toBe(true)
   })
 
@@ -178,13 +177,32 @@ describe('客观性判据', () => {
     expect(grounded('今年通过了 12 个国家。', 'passed in December').ok).toBe(false)
   })
 
+  test('grounded 多语种日期/分位/复合量级等价（2026-12-21 修）', () => {
+    expect(grounded('12月21日发布', 'alerta para este lunes 21 de diciembre', { langId: 'es' }).ok).toBe(true)
+    expect(grounded('12月25日实施', 'с 25 декабря станет платным', { langId: 'ru' }).ok).toBe(true)
+    expect(grounded('12月21日', 'lundi 21 décembre', { langId: 'fr' }).ok).toBe(true)
+    expect(grounded('总额150万亿日元', '総額150兆円超で調整', { langId: 'ja' }).ok).toBe(true)
+    expect(grounded('惠及1000个家庭', '1 000 familles', { langId: 'fr' }).ok).toBe(true)
+    expect(grounded('150万亿日元', '150兆円').ok).toBe(true)
+    // 负控制：量级写错仍抓
+    expect(grounded('177 亿参数', '177-Billion parameter').ok).toBe(false)
+    // 负控制：月份不对仍然抓
+    expect(grounded('12 月', 'декабрь', { langId: 'fr' }).ok).toBe(false)
+  })
+
   test('displaySummaries：不合格摘要返回空串（留白）', () => {
     expect(displaySummaries({ summaryNative: 'ok text', summaryZh: '内容为预算案相关报道。' })).toEqual({ native: 'ok text', zh: '' })
     expect(displaySummaries({ summaryNative: '>>', summaryZh: null })).toEqual({ native: '', zh: '' })
   })
+
+  test('中文对照完整口径：摘要不合格退回中文标题直译', () => {
+    expect(displaySummaries({ summaryZh: null, titleZh: '参议院通过预算案' })).toEqual({ native: '', zh: '参议院通过预算案' })
+    expect(displaySummaries({ summaryZh: '参议院通过预算案。', titleZh: '参议院通过预算案' }).zh).toBe('参议院通过预算案。')
+    expect(displaySummaries({ summaryZh: '内容为报道。', titleZh: '参议院通过预算案' }).zh).toBe('参议院通过预算案')
+  })
 })
 
-describe('聚类与音频纯函数', () => {
+describe('聚类纯函数', () => {
   const base = { langId: 'en', cc: 'US', weight: 0.9, publishedAt: '2026-12-21T08:00:00Z' }
   test('跨源同一事件聚成一条，记 also 与 weightSum', () => {
     const items = [
@@ -217,18 +235,5 @@ describe('聚类与音频纯函数', () => {
     expect(scoreCluster(fresh, { now: Date.parse('2026-12-21T11:00:00Z') })).toBeGreaterThan(scoreCluster(stale, { now: Date.parse('2026-12-21T11:00:00Z') }))
   })
 
-  test('音频：去 harakat/niqqud、句末标点、取前 5 条、声线现取', () => {
-    expect(stripDiacritics('مَرْحَبًا')).toBe('مرحبا')
-    expect(stripDiacritics('שָׁלוֹם')).toBe('שלום')
-    const items = Array.from({ length: 7 }, (_, i) => ({ title: `Headline number ${i + 1}`, summaryNative: `Short summary ${i + 1}` }))
-    const { text, picked } = buildNarration(items, { max: 5, langId: 'en' })
-    expect(picked.length).toBe(5)
-    expect(text).toContain('Headline number 1. Short summary 1')
-    expect(text).not.toContain('Headline number 6')
-    const { text: hiText } = buildNarration([{ title: 'समाचार शीर्षक' }], { max: 5, langId: 'hi' })
-    expect(hiText.endsWith('।')).toBe(true)
-    const v = voiceForLocale('hi-IN')
-    expect(v.voiceId).toBe('hi-IN-SwaraNeural')
-    expect(v.rate).toMatch(/^[-+]\d+%$/)
-  })
+
 })

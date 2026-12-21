@@ -166,7 +166,7 @@ describe('内容产物落位（仓库根顶层白名单）', () => {
 
   test('白名单与当前布局逐条一致（series 入库，tools 退役）', () => {
     expect([...ALLOWED_USINE_DIRS].sort()).toEqual([
-      'build', 'docs', 'examples', 'languages', 'lessons',
+      'build', 'config', 'docs', 'examples', 'languages', 'lessons',
       'node_modules', 'packages', 'personas', 'series', 'skills', 'themes',
     ])
     expect([...ALLOWED_ROOT_DIRS].sort()).toEqual([

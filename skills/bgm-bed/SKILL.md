@@ -70,7 +70,7 @@ matrix）、采样率解读、频段与拍速自检、`gain` 反推、**音色�
   H3 烧积分；铁律原文在 `AGENTS.md`）。Hailuo-2.3 是**静音视频**，出不了床，
   别把它当音乐线
 - 做海报、字体子集、逐字着色 → `one-page-poster`
-- 多语种客观新闻网页（网页内嵌 TTS 旁白，不要床） → `objective-news`
+- 多语种客观新闻网页（纯网页，无音轨，不要床） → `objective-news`
 - 写发布词 / 真的点发布 → `publish-copy` / `multilingual-video-publishing`
 - 用全局 `music-generation` skill 生成床 → 本工程的床只从本 skill 的三条线
   （Lyria / local / matrix）出，不往它路由；它也不量频段、不反推 `gain`、没有验收判据

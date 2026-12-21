@@ -96,7 +96,6 @@ export function checkNews(outDir, report = null) {
     for (const href of linksOf(html)) {
       if (href === 'index.html') continue
       if (href === ed.pageFile) continue
-      if (href.startsWith('audio/')) continue
       if (!ledgerUrls.has(href)) strayLinks.push(`${ed.pageFile}: ${href.slice(0, 60)}`)
     }
   }
@@ -188,34 +187,32 @@ export function checkNews(outDir, report = null) {
   }
   add(dirIssues.length === 0, 'RTL/LTR 方向正确', dirIssues.length ? dirIssues.join('；') : 'ar/he 为 rtl，其余 ltr')
 
-  // ── 14. 音频与页面一致 ──
-  const audioIssues = []
-  for (const ed of editions) {
-    const html = pageHtml.get(ed.pageFile) ?? ''
-    const mp3 = join(outDir, ed.audio?.file ?? '')
-    if (ed.audio?.ok) {
-      if (!existsSync(mp3) || statSync(mp3).size === 0) audioIssues.push(`${ed.locale} 音频文件缺失/为空`)
-      if (!html.includes('<audio')) audioIssues.push(`${ed.pageFile} 无 audio 标签`)
-      if (!html.includes(`src="${ed.audio.file}"`)) audioIssues.push(`${ed.pageFile} audio src 不对`)
-    } else {
-      if (html.includes('<audio')) audioIssues.push(`${ed.pageFile} 音频失败却仍在页面上放了 audio 标签`)
-      if (!html.includes('本期无音频')) audioIssues.push(`${ed.pageFile} 未标注本期无音频`)
-    }
-  }
-  add(audioIssues.length === 0, '音频与页面一致', audioIssues.length ? audioIssues.slice(0, 3).join('；') : '音频在位可播 / 失败已显式标注')
-
   // ── 15. 立场标注逐条出现在条目的徽章里（不是全文里撞巧出现）──
   const stanceMiss = []
-  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   for (const { ed, it } of entries) {
     const html = pageHtml.get(ed.pageFile) ?? ''
     const st = STANCE_LABEL[it.stance] ?? it.stance
-    const re = new RegExp(`<article class="item" data-url="${escRe(esc(it.url))}"[\\s\\S]*?</article>`)
-    const chunk = re.exec(html)?.[0] ?? ''
+    const marker = `data-url="${esc(it.url)}"`
+    const mi = html.indexOf(marker)
+    const chunk = mi >= 0 ? html.slice(mi, html.indexOf('</article>', mi)) : ''
     if (!st || !chunk.includes(`<span class="badge">${st}</span>`)) stanceMiss.push(`${ed.pageFile} 条目缺立场徽章：${it.title.slice(0, 24)}`)
   }
   add(stanceMiss.length === 0, '立场标注逐条可见', stanceMiss.length ? stanceMiss.slice(0, 3).join('；') : '每条都带来源立场徽章')
 
+  // ── 16. 每条都有中文对照（summaryZh 或 titleZh 兜底），页面上可见 ──
+  const zhMiss = []
+  for (const { ed, it } of entries) {
+    const html = pageHtml.get(ed.pageFile) ?? ''
+    const sums = displaySummaries(it)
+    if (!sums.zh) zhMiss.push(`${ed.pageFile} 台账缺中文对照：${it.title.slice(0, 24)}`)
+    else {
+      const marker = `data-url="${esc(it.url)}"`
+      const mi = html.indexOf(marker)
+      const chunk = mi >= 0 ? html.slice(mi, html.indexOf('</article>', mi)) : ''
+      if (!chunk.includes('中文对照：')) zhMiss.push(`${ed.pageFile} 页面缺中文对照段：${it.title.slice(0, 24)}`)
+    }
+  }
+  add(zhMiss.length === 0, '每条都有中文对照', zhMiss.length ? zhMiss.slice(0, 3).join('；') : '每条摘要或中文标题直译至少一条上版')
   return finish(rows)
 }
 
@@ -232,12 +229,12 @@ function goodLedger(nowMs) {
   const pub = new Date(nowMs - 2 * 3600_000).toISOString()
   const enEd = {
     langId: 'en', locale: 'en-US', label: '英语', nativeName: 'English', pageFile: 'news-en-US.html',
-    audio: { ok: true, file: 'audio/en-US.mp3', duration: 12.3, error: null },
     counts: { items: 1, sourcesOk: 1, sourcesTotal: 1 },
     countries: [{
       cc: 'US', name: '美国', sourceCount: 1,
       items: [{
         title: 'Senate approves budget bill', summaryNative: 'The Senate approved the budget bill on Monday.',
+        titleZh: null,
         summaryZh: '参议院周一通过了预算案。', url: 'https://example.org/a', sourceId: 'nyt', sourceName: 'The New York Times',
         stance: 'private', via: 'rss', publishedAt: pub, also: [], fallback: null,
       }],
@@ -246,12 +243,12 @@ function goodLedger(nowMs) {
   }
   const arEd = {
     langId: 'ar', locale: 'ar-SA', label: '阿拉伯语', nativeName: 'العربية', pageFile: 'news-ar-SA.html',
-    audio: { ok: false, file: 'audio/ar-SA.mp3', duration: null, error: 'offline' },
     counts: { items: 1, sourcesOk: 1, sourcesTotal: 2 },
     countries: [{
       cc: 'SA', name: '沙特阿拉伯', sourceCount: 2,
       items: [{
         title: 'المملكة تعلن ميزانية جديدة', summaryNative: 'أعلنت المملكة عن ميزانية جديدة للعام المقبل.',
+        titleZh: null,
         summaryZh: '沙特公布了明年新预算。', url: 'https://example.org/b', sourceId: 'ajel', sourceName: 'عاجل',
         stance: 'private', via: 'rss', publishedAt: pub, also: [], fallback: null,
       }],
@@ -266,18 +263,15 @@ function goodLedger(nowMs) {
     date: dateLabel(nowMs), generatedAt: new Date(nowMs).toISOString(), nowMs, since, windowHours: 24,
     counts: {
       languages: editions.length, items: 2, sourcesOk: 3, sourcesTotal: 4, sourcesFailed: 1,
-      audioOk: 1, audioFailed: 1,
     },
     editions,
   }
 }
 
 function materialize(ledger, dir) {
-  mkdirSync(join(dir, 'audio'), { recursive: true })
   writeFileSync(join(dir, 'index.html'), renderIndex(ledger), 'utf8')
   for (const ed of ledger.editions) {
     writeFileSync(join(dir, ed.pageFile), renderEdition(ledger, ed), 'utf8')
-    if (ed.audio?.ok) writeFileSync(join(dir, ed.audio.file), 'ID3fakeaudio', 'utf8')
   }
   writeFileSync(join(dir, 'items.json'), JSON.stringify(ledger, null, 2), 'utf8')
 }
@@ -331,9 +325,8 @@ export function selftest() {
     hole('HTML 源码残留', ({ l, d }) => { l.editions[0].countries[0].items[0].summaryNative = '<div>ok</div>'; writeFileSync(join(d, 'items.json'), JSON.stringify(l)); materialize(l, d) })
     hole('条目超出 24 小时窗', ({ l, d }) => { l.editions[0].countries[0].items[0].publishedAt = new Date(nowMs - 72 * 3600_000).toISOString(); writeFileSync(join(d, 'items.json'), JSON.stringify(l)); materialize(l, d) })
     hole('RTL 方向渲染错', ({ d }) => { const p = join(d, 'news-ar-SA.html'); writeFileSync(p, readFileSync(p, 'utf8').replace('dir="rtl"', 'dir="ltr"')) })
-    hole('音频声明 ok 但文件缺失', ({ d }) => rmSync(join(d, 'audio/en-US.mp3')))
-    hole('音频失败却放了 audio 标签', ({ l, d }) => { materialize(l, d); const p = join(d, 'news-ar-SA.html'); writeFileSync(p, readFileSync(p, 'utf8').replace('本期无音频', '<audio src="audio/ar-SA.mp3"></audio>')); writeFileSync(p, readFileSync(p, 'utf8')) })
     hole('立场标注缺失', ({ d }) => { const p = join(d, 'news-en-US.html'); writeFileSync(p, readFileSync(p, 'utf8').replaceAll('<span class="badge">私营</span>', '')) })
+    hole('缺中文对照', ({ l, d }) => { l.editions[0].countries[0].items[0].summaryZh = null; l.editions[0].countries[0].items[0].titleZh = null; writeFileSync(join(d, 'items.json'), JSON.stringify(l)); materialize(l, d) })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

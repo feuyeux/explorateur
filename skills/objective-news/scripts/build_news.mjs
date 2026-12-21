@@ -1,13 +1,12 @@
-// build_news.mjs —— 一条命令跑完：抓取 → 24h 窗 → 聚簇 → 改写 → 音频 → 渲染 → 门禁
+// build_news.mjs —— 一条命令跑完：抓取 → 24h 窗 → 聚簇 → 改写 → 渲染 → 门禁
 //
 //   node --import tsx skills/objective-news/scripts/build_news.mjs [--out <dir>]
-//        [--hours 24] [--langs en,de] [--rewrite-quota 10] [--no-llm] [--no-audio]
-//        [--max-audio 5] [--force]
+//        [--hours 24] [--langs en,de] [--rewrite-quota 10] [--no-llm] [--force]
 //
 // **默认落位**：examples/objective-news/<YYYY-MM-DD>/（内容产物不入库，根 .gitignore
 // 的 examples/ 兜底）。输出目录已存在且没给 --force → 退出 2，拒绝覆盖。
 // **任一门禁红即非零退出**（验收看退出码）；门禁跑在 check_news.mjs。
-import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -17,7 +16,6 @@ import { clusterItems, scoreCluster } from './cluster.mjs'
 import { curate, gatewayConfig } from './curate.mjs'
 import { renderIndex, renderEdition, dateLabel } from './render.mjs'
 import { checkNews } from './check_news.mjs'
-import { generateAudio } from './gen_audio.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(here, '..', '..', '..')
@@ -29,8 +27,6 @@ export const FLAGS = {
   langs: '--langs',
   'rewrite-quota': '--rewrite-quota',
   'no-llm': '--no-llm',
-  'no-audio': '--no-audio',
-  'max-audio': '--max-audio',
   force: '--force',
 }
 
@@ -59,7 +55,6 @@ async function main() {
   const now = Date.now()
   const HOURS = Number(arg('hours', '24'))
   const NO_LLM = has('no-llm')
-  const NO_AUDIO = has('no-audio')
   const FORCE = has('force')
   const langArg = arg('langs', null)
   const langIds = langArg ? langArg.split(',').map((s) => s.trim()).filter(Boolean) : LANGUAGE_ORDER
@@ -75,7 +70,6 @@ async function main() {
   }
 
   const totalQuota = Number(arg('rewrite-quota', '10'))
-  const maxAudio = Number(arg('max-audio', '5'))
   console.log(`[objective-news] 抓取中（窗口 ${HOURS}h，语种 ${langIds.length} 个）…`)
   const sources = SOURCES.filter((s) => langIds.includes(s.lang))
   const { items, sourceReports, since } = await fetchAll(sources, { windowHours: HOURS, now })
@@ -119,6 +113,7 @@ async function main() {
     const countries = ed.countries.map((co) => {
       const items = ownItems.filter((it) => it.cc === co.cc).map((it) => ({
         title: it.title,
+        titleZh: it.titleZh ?? null,
         summaryNative: it.summaryNative ?? null,
         summaryZh: it.summaryZh ?? null,
         url: it.url,
@@ -142,9 +137,6 @@ async function main() {
       label: '',
       nativeName: ed.nativeName,
       pageFile: `news-${ed.locale}.html`,
-      audio: NO_AUDIO
-        ? { ok: false, file: `audio/${ed.locale}.mp3`, duration: null, error: '--no-audio' }
-        : { ok: false, file: `audio/${ed.locale}.mp3`, duration: null, error: '未生成' },
       counts: {
         items: itemCount,
         sourcesOk: ownSources.filter((s) => s.ok).length,
@@ -168,28 +160,22 @@ async function main() {
       sourcesOk: sourceReports.filter((s) => s.ok).length,
       sourcesTotal: sourceReports.length,
       sourcesFailed: sourceReports.length - okCount,
-      audioOk: 0,
-      audioFailed: editions.length,
     },
     editions,
   }
 
   // ── 落盘 ──
-  rmSync(outDir, { recursive: true, force: true })
+  // Windows：目录本身可能被某个进程的 cwd 占住（EPERM）——只清内容、保留目录壳，再确保存在
+  if (existsSync(outDir)) {
+    for (const ent of readdirSync(outDir)) rmSync(join(outDir, ent), { recursive: true, force: true })
+  }
   mkdirSync(outDir, { recursive: true })
   writeFileSync(join(outDir, 'items.json'), JSON.stringify(ledger, null, 2), 'utf8')
 
-  // ── 音频（内嵌网页）──
-  if (!NO_AUDIO) {
-    console.log('[objective-news] 生成各语种头条旁白（core.tts）…')
-    await generateAudio(outDir, { max: maxAudio, langs: langIds })
-  }
-  const finalLedger = JSON.parse(readFileSync(join(outDir, 'items.json'), 'utf8'))
-
   // ── 渲染页面 ──
-  writeFileSync(join(outDir, 'index.html'), renderIndex(finalLedger), 'utf8')
-  for (const ed of finalLedger.editions) {
-    writeFileSync(join(outDir, ed.pageFile), renderEdition(finalLedger, ed), 'utf8')
+  writeFileSync(join(outDir, 'index.html'), renderIndex(ledger), 'utf8')
+  for (const ed of ledger.editions) {
+    writeFileSync(join(outDir, ed.pageFile), renderEdition(ledger, ed), 'utf8')
   }
 
   // ── 门禁 ──
@@ -200,7 +186,7 @@ async function main() {
     process.exit(1)
   }
   console.log(`[objective-news] 完成 → ${outDir}`)
-  console.log(`[objective-news] 总览 index.html + ${finalLedger.editions.length} 个语种页 + ${finalLedger.counts.audioOk}/${finalLedger.editions.length} 个音频`)
+  console.log(`[objective-news] 总览 index.html + ${ledger.editions.length} 个语种页`)
 }
 
 function isMainModule() {

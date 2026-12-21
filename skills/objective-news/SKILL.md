@@ -1,15 +1,15 @@
 ---
 name: objective-news
 description: >
-  12 语客观新闻网页：每日一期，只收最近 24 小时，每语种用它自己的文字客观展示使用该语种的前 5 国国内时事（目标语 + 中文对照），网页内嵌该语种头条旁白音频，每条收录来源地址与文字摘要。
+  12 语客观新闻网页：每日一期，只收最近 24 小时，每语种用它自己的文字客观展示使用该语种的前 5 国国内时事（目标语 + 完整中文对照），每条收录来源地址与文字摘要。
   Not for 足球周报（`league-weekly-report`）、AI 行业日报（`ai-daily`）、单页海报排版（`one-page-poster`）或实际发布（`multilingual-video-publishing`）。
 ---
 
 # 12 语客观新闻（objective-news）
 
 每天出一期**多语种新闻网页**：抓 12 个语种的国内新闻信源 → 24 小时窗 → 跨源聚簇 →
-LLM 写目标语中性摘要 + 中文对照 → 每语种一页 + 内嵌当日头条旁白（TTS）→ 门禁。
-不产视频、不碰发布执行、零 H3 额度。
+LLM 写目标语中性摘要 + 中文对照（每条必有中文对照，摘要不合格时退为中文标题直译）→
+每语种一页 + 总览 → 门禁。**只出网页，不产视频、不产音频、不碰发布执行、零 H3 额度。**
 
 **语种顺序**：`one-page-poster` §Conventions 的 12 语种规范序**去掉中文、末尾追加意大利语**
 （en, de, fr, es, ru, el, hi, ar, he, ja, ko, it）。规范序的唯一事实源在 `one-page-poster`，这里只引用不重抄。
@@ -21,15 +21,15 @@ LLM 写目标语中性摘要 + 中文对照 → 每语种一页 + 内嵌当日�
 
 - 示例：出今天一期 12 语客观新闻网页。
 - 输入：产物目录（默认 `examples/objective-news/<YYYY-MM-DD>`）；可选 `--langs en,hi` 只出部分语种。
-- 交付：`index.html` 总览 + `news-<locale>.html` × 语种数 + `audio/<locale>.mp3` 旁白 + `items.json` 台账。
-- 验收：`build_news.mjs` 末尾 `check_news.mjs` 全 PASS（含 selftest：好数据放行 + 16 个凿洞必被抓）；`pnpm preview:news` 出 PNG 后亲自核验 RTL（阿/希）与天城文版面。
+- 交付：`index.html` 总览 + `news-<locale>.html` × 语种数 + `items.json` 台账（每条含来源地址与文字摘要）。
+- 验收：`build_news.mjs` 末尾 `check_news.mjs` 全 PASS（含 selftest：好数据放行 + 15 个凿洞必被抓）；`pnpm preview:news` 出 PNG 后亲自核验 RTL（阿/希）与天城文版面。
 
 ## 一条线跑通
 
 ```bash
 # 在 explorateur 仓库根运行（用 tsx 运行：脚本引用 core 的 TS 模块）
 
-# ① 出报（默认 24h 窗；抓取 → 聚簇 → 改写 → 音频 → 渲染 → 门禁；红即退出码 1）
+# ① 出报（默认 24h 窗；抓取 → 聚簇 → 改写 → 渲染 → 门禁；红即退出码 1）
 pnpm exec tsx skills/objective-news/scripts/build_news.mjs
 
 # ② 门禁反向验证（好数据先过，再逐个凿洞，每个都必须被抓）
@@ -43,29 +43,29 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 输出目录已存在且没给 `--force` → 退出 2，拒绝覆盖。
 
 旗标：`--hours`（默认 24）、`--out <dir>`、`--langs en,de`、`--rewrite-quota 10`（每语种成稿上限）、
-`--no-llm`、`--no-audio`、`--max-audio 5`（旁白读几条头条）、`--force`。
+`--no-llm`、`--force`。
 
 ### 产物
 
 | 文件 | 是什么 |
 |---|---|
 | `index.html` | 12 语总览导航：每语种一卡（旗、中文名、目标语名、条数、信源可达数、头条） |
-| `news-<locale>.html` × 12 | 该语种版面：报头 → 内嵌 `<audio>` 旁白 → 按国家分组的条目 → 信源台账（失败显示「失败」）|
-| `items.json` | 机读台账：每条 = 原文标题 / 目标语摘要 / 中文对照 / 来源地址 / 信源 / 立场 / 时间 / also[] / fallback；含 `filtered` 不需要留痕（无相关性闸），`sources` 每源 ok/count（失败 count=null）|
-| `audio/<locale>.mp3` + `.json` | 该语种头条旁白（前 5 条，TTS，班底声线）+ 时长/词数/文本 |
+| `news-<locale>.html` × 12 | 该语种版面：报头 → 按国家分组的条目 → 信源台账（失败显示「失败」）|
+| `items.json` | 机读台账：每条 = 原文标题 / 目标语摘要 / 中文对照摘要 / 中文标题直译 / 来源地址 / 信源 / 立场 / 时间 / also[] / fallback；`sources` 每源 ok/count（失败 count=null）|
 | `_preview/*.png` | 人工核验截图（`pnpm preview:news` 产出；脚本自清上一轮 PNG）|
 
 ### 版面口径
 
-- **目标语 + 中文对照**：每条 = 目标语**原文标题**（不经模型，不加工）+ 目标语中性摘要（≤200 字符）+
-  中文对照摘要（≤80 字）+ 来源名 / 立场徽章 / 发布时间 / 原文链接 / 「另有 N 家报道」。
+- **目标语 + 中文对照（完整）**：每条 = 目标语**原文标题**（不经模型，不加工）+ 目标语中性摘要（≤200 字符）+
+  中文对照（≤80 字）+ 来源名 / 立场徽章 / 发布时间 / 原文链接 / 「另有 N 家报道」。
+  中文对照口径（`displaySummaries()`，台账与页面共用）：优先中文摘要 `summaryZh`；中文摘要被机器闸拒时
+  退回**中文标题直译 `titleZh`**（同样过数字对账）——**每条新闻必有一条中文对照**，门禁机检。
 - **立场徽章**：`私营` / `公共` / `国营` / `流亡媒体` / `聚合源`——每条都标（客观性判据机检）。
-- **留白**：摘要不合格（数字对不上原文 / 信源视角 / 退化输出）→ 摘要留空，只显示原文标题。
+- **留白**：目标语摘要不合格（数字对不上原文 / 信源视角 / 退化输出）→ 目标语摘要留空，只显示原文标题，中文对照仍由直译兜底。
 - **失败是失败**：信源失败在页面台账里显示「失败（原因）」且台账 count=`null`，不是「0 条」。
 - **空国家留白**：某国 24h 内无可用条目 → 印「本期无收录（最近 24 小时内…）」，不硬凑。
 - **聚合源标注**：Google News 本地化 RSS 条目带「聚合跳转」徽章（链接是 Google 跳转地址）。
 - **RTL**：ar/he 整版 `dir="rtl"`；语种属性（旗/方向/字体栈/中文名）一律现取 `languages/` 注册表。
-- **音频为自动语音**：页面标注「自动语音，非真人」；TTS 失败 → 页面显示「本期无音频（原因）」且不放 `<audio>`。
 
 ## 12 语 × 前 5 国 × 信源（摘要；全表与淘汰清单见 references）
 
@@ -94,22 +94,27 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 1. **选稿**：信源注册表 `sources.mjs` 是唯一事实源，每条带立场（`private/public/state/exile/aggregator`）；
    每语种每国的信源数在版面与台账可见。国营 / 流亡 / 聚合源一律标注，不冒充独立媒体。
 2. **呈现**：摘要只述事实（谁/何时/何地/做了什么）。`metaPerspective()` 判「内容为…/报道聚焦…/本文…/
-   This article…」这类载体视角，命中即整条退回原文标题（留白），不修补。
-3. **数字可溯**：`grounded()` 要求摘要（目标语与中文两句）里每个数字都在原文逐字出现，或带量级精确等值
-   （`22 亿` == `$2.2B`）。量级写错仍被抓。判断失败 → 整条摘要清空（保守）。
-4. **留痕**：`displaySummaries()` 是台账与页面共用的唯一摘要口径；失败信源 count=null 且页面显示「失败」；
-   无时间戳条目丢弃并有 `droppedUndated` 计数；超 24h 窗条目不入台账。
+   This article…」这类载体视角，命中即退回原文标题（留白），不修补。
+3. **数字可溯**：`grounded()` 要求摘要与中文对照里每个数字都在原文逐字出现，或带量级精确等值
+   （`22 亿` == `$2.2B`、`150万亿` == `150兆`）；中文 `N 月` 允许对账到原文对应语种的月份名
+   （décembre/diciembre/декабря/Δεκεμβρίου/diciembre/दिसंबर/ديسمبر/דצמבר/12月/12월/dicembre）；
+   千分位空格（`1 000`）归一。量级写错仍被抓。判断失败 → 该段摘要清空（保守）。
+4. **中文对照完整**：`displaySummaries()` 是台账与页面共用的唯一口径 = 合格 `summaryZh`，否则合格
+   `titleZh`（中文标题直译，单独对账标题）；两者都没有 → 门禁红（首轮后还会对缺中文的条目跑一轮
+   标题直译补全）。每条新闻必有一条中文对照。
+5. **留痕**：失败信源 count=null 且页面显示「失败」；无时间戳条目丢弃并有 `droppedUndated` 计数；
+   超 24h 窗条目不入台账。
 
 门禁 `check_news.mjs` 15 项：台账可解析 / 页面齐全 / 总览索引每个语种页 / 条目恰好落一页一次 /
 外链全在台账 / 计数与台账一致 / 无占位文本 / 失败信源显示失败且 count=null / 摘要长度上限 /
-摘要口径（非退化非信源视角）/ 无 HTML 残留 / 24h 时间窗 / RTL 方向 / 音频与页面一致 / 立场逐条徽章。
+摘要口径（非退化非信源视角）/ 无 HTML 残留 / 24h 时间窗 / RTL 方向 / 立场逐条徽章 / 每条都有中文对照。
 
 ### 反向验证
 
 `pnpm exec tsx skills/objective-news/scripts/check_news.mjs` — selftest：
 先合成一棵**好树**必须 PASS，再逐个凿洞（删台账 / 删页 / 漏索引 / 伪造链接 / 条目错位 / 改计数 /
-占位文本 / 失败写成 0 / 摘要超长 / 信源视角 / HTML 残留 / 超时间窗 / RTL 错 / 音频缺失 / 失败却有 audio 标签 /
-立场徽章缺失）每个都必须 FAIL。
+占位文本 / 失败写成 0 / 摘要超长 / 信源视角 / HTML 残留 / 超时间窗 / RTL 错 / 立场徽章缺失 /
+缺中文对照）每个都必须 FAIL。
 
 ## 前置输入契约
 
@@ -118,8 +123,7 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 | 1 | **产物目录** `--out` | 默认 `examples/objective-news/<YYYY-MM-DD>`（UTC+8）。已存在且无 `--force` → 退出 2 |
 | 2 | **时间窗** `--hours` | 默认 24（用户定义：只收最近 24 小时）。改窗是编辑决定，脚本不猜 |
 | 3 | **语种范围** `--langs` | 默认全部 12 语；未知语种 → 退出 2 |
-| 4 | **LLM 网关凭据** | 读仓库根 `.env`（缺省回落 `config/.env`）的 `LLM_FUYAO_BASE_URL` / `LLM_FUYAO_API_KEY`（环境变量优先）；缺了不报错，摘要留白只出原文标题 |
-| 5 | **音频** 默认开 | `--no-audio` 跳过；失败语种页面显式标注「本期无音频（原因）」 |
+| 4 | **LLM 网关凭据** | 读仓库根 `.env`（缺省回落 `config/.env`）的 `LLM_FUYAO_BASE_URL` / `LLM_FUYAO_API_KEY`（环境变量优先）；缺了不报错，摘要留白只出原文标题（此时缺中文对照 → 门禁红，如实暴露） |
 
 ## 已知缺口（如实记录，不藏）
 
@@ -131,15 +135,14 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
   版面带「聚合跳转」徽章。能拿到本国独立媒体 feed 的国家优先用本土源。
 - **部分国家只有单一性质的信源**：科特迪瓦（2 国营 + 1 私营）、沙特/摩洛哥（1 本土 + 聚合）、
   埃及/阿联酋/卡塔尔（只有聚合）。「每国 ≥2 家独立信源」在这些国家做不到，版面按实际标注，不硬凑。
-- **多语种量级词不在 grounded 词表**：中文量级（万/亿）与英文量级（million/billion）已覆盖；
-  印地语 लाख/करोड़、俄语 млрд/тыс 等未覆盖 → 含这类量级换算的摘要会被保守退回原文标题（安全侧）。
+- **多语种量级词不在 grounded 词表**：中文量级（万/亿/万亿）与英文量级（million/billion）已覆盖；
+  印地语 लाख/करोड़、俄语 млрд/тыс 等未覆盖 → 含这类量级换算的摘要会被保守退回原文标题（中文对照退为中文标题直译）。
 - **希伯来语 N12/Mako 的 feed 最近条目偏旧**（2026-12-13 实测），24h 窗内通常无条目；只作备选源。
-- **音频是 edge-tts 自动语音**，非真人；冷门语种（el/hi/ar/he/ru/ja）在 `personas/voice.md` 快照里零备选，
-  声线下架会显式报错（禁止静默换音色）。
+- **本产品不产音频 / 视频**（用户 2026-12-21 决定：音频鸡肋，删除）。
 
 ## 边界
 
-**本 skill 只出网页（HTML + items.json + 内嵌音频 mp3）**，不产视频、不碰发布执行。
+**本 skill 只出网页（HTML + items.json）**，不产视频、不产音频、不碰发布执行。
 
 **不做 / 转交**：
 
@@ -160,7 +163,7 @@ pnpm preview:news --dir examples/objective-news/<YYYY-MM-DD>
 本 skill 是**纯说明书 + 脚本**（Node ESM 在 `scripts/` 里，配合 core 的 TS 模块以 tsx 运行），
 不拥有任何 `packages/` 模块。RSS/Atom 解析消费 ownership.json 里 library 段登记的 feed 模块
 （与 `ai-daily` 共用，ai-daily 的 fetch.mjs 同样改吃它）；语种属性读 languages/ 注册表；
-音频合成走 core 的 tts 模块；浏览器探测走 platform resolver——均不另写第二份。
+浏览器探测走 platform resolver——均不另写第二份。
 事实源见 `ownership.json`，由 @feuille/gate 的 vitest 门禁（`pnpm verify`）与本段双向机检。
 
 ## References

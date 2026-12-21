@@ -202,7 +202,7 @@ pnpm exec tsx skills/ai-daily/scripts/build_daily.mjs --hours 168 --edition week
 - 真的点发布、建合集 → `multilingual-video-publishing`
 - 课件 / 论文精读笔记 → `lesson-scene`
 - 生成 BGM 床 / 定床位 → `bgm-bed`（日报是静态版面，无音轨）
-- **非 AI 行业的多语种客观新闻网页**（12 语、24h 窗、目标语 + 中文对照、内嵌 TTS 音频） → `objective-news`
+- **非 AI 行业的多语种客观新闻网页**（12 语、24h 窗、目标语 + 中文对照） → `objective-news`
 
 ## 代码归属
 

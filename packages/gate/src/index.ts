@@ -132,6 +132,7 @@ export const ALLOWED_USINE_DIRS: ReadonlySet<string> = new Set([
   'themes',       // 主题 token
   'lessons',      // 课件数据
   'series',       // 内容系列产线（foodnames / fruit-vocab-series / phrase-series）
+  'config',       // 环境样例与本地配置（.env 由 .gitignore 兜底；与 ALLOWED_ROOT_DIRS 同口径）
   'node_modules', // 依赖（由 .gitignore 兜底；点目录规则管不着它）
   // **例外，且只有这一个**：`packages/publish/test/publish.test.ts` 的证据目录
   // （`build/publish-verify/`，两个 json）。它是**测试跑出来的**、被 .gitignore 兜住的
