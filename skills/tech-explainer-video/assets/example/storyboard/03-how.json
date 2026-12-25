@@ -1,0 +1,106 @@
+[
+  {
+    "id": "b014", "chapter": 1, "template": "bookPages", "hold": 0.45, "kicker": "① 整本都翻",
+    "say": "先打个比方。Full Attention 就是每写一个字，都把前面整本书翻一遍。",
+    "caption": "Full Attention = 每写一个字，整本书翻一遍。",
+    "source": "怎样省 00:04:11–00:04:35",
+    "data": {
+      "title": "Full Attention = 整本都翻",
+      "count": 8,
+      "marks": [{ "from": 0, "to": 7, "color": "blue", "kind": "glow", "label": "整本都翻" }],
+      "foot": "每来一个新 token，都把前面整本书从头读一遍"
+    }
+  },
+  {
+    "id": "b015", "chapter": 1, "template": "bookPages", "hold": 0.45, "kicker": "② 只看最近几页",
+    "say": "滑动窗口最直接：只看最近几页，更早的页直接丢掉。",
+    "caption": "Sliding Window：只看最近几页，更早的丢掉。",
+    "source": "怎样省 00:04:20–00:04:30",
+    "data": {
+      "title": "Sliding Window = 只看最近几页",
+      "count": 8,
+      "marks": [
+        { "from": 0, "to": 5, "color": "mute", "kind": "dim" },
+        { "from": 6, "to": 7, "color": "green", "kind": "glow", "label": "只看最近几页" }
+      ],
+      "foot": "更早的页直接丢掉"
+    }
+  },
+  {
+    "id": "b016", "chapter": 1, "template": "bookPages", "hold": 0.45, "kicker": "③ 压成便签",
+    "say": "Linear 更激进：把读过的所有内容，压成一张固定大小的便签。",
+    "caption": "Linear：读过的全部压成一张固定大小的便签。",
+    "source": "怎样省 00:04:35–00:04:46",
+    "data": {
+      "title": "Linear = 压成一张固定大小的便签",
+      "count": 8,
+      "marks": [{ "from": 0, "to": 7, "color": "purple", "kind": "note", "text": "固定大小便签" }],
+      "foot": "不管读了多少页，便签永远是同一个大小"
+    }
+  },
+  {
+    "id": "b017", "chapter": 1, "template": "bookPages", "hold": 0.45, "kicker": "④ 总结成页",
+    "say": "压缩注意力，是每几页总结成一页，原来那几页不再保留。",
+    "caption": "Compressed：每几页总结成一页，原页不再保留。",
+    "source": "怎样省 00:04:46–00:04:53",
+    "data": {
+      "title": "Compressed = 每几页总结成一页",
+      "count": 8,
+      "marks": [
+        { "from": 0, "to": 1, "color": "yellow", "kind": "glow", "label": "每 4 页 → 1 页" },
+        { "from": 2, "to": 3, "color": "yellow", "kind": "glow" },
+        { "from": 4, "to": 5, "color": "yellow", "kind": "glow" },
+        { "from": 6, "to": 7, "color": "yellow", "kind": "glow" }
+      ],
+      "foot": "原页不再保留，只留总结后的页"
+    }
+  },
+  {
+    "id": "b018", "chapter": 1, "template": "bookPages", "hold": 0.45, "kicker": "⑤ 只翻书签",
+    "say": "稀疏注意力是另一种思路：整本书都留着，每次只翻加了书签的那几页。",
+    "caption": "Sparse：整本都留着，每次只翻书签页。",
+    "source": "怎样省 00:04:53–00:05:01",
+    "data": {
+      "title": "Sparse = 整本留着，只翻书签页",
+      "count": 8,
+      "marks": [
+        { "from": 0, "to": 7, "color": "mute", "kind": "dim" },
+        { "from": 1, "to": 1, "color": "sparse", "kind": "flag", "label": "只翻书签页" },
+        { "from": 3, "to": 3, "color": "sparse", "kind": "flag" },
+        { "from": 6, "to": 6, "color": "sparse", "kind": "flag" }
+      ],
+      "foot": "KV 全部存着，只是算的时候只挑 top-k"
+    }
+  },
+  {
+    "id": "b019", "chapter": 1, "template": "quadrant", "hold": 0.65, "kicker": "2×2 分类",
+    "say": "放进一张 2×2 表：横轴是局部还是全局，纵轴是省不省 KV。",
+    "caption": "放进 2×2 表：横轴局部还是全局，纵轴省不省 KV。",
+    "source": "怎样省 00:05:01–00:05:25",
+    "data": {
+      "xLabels": ["局部", "全局"],
+      "yLabels": ["省 KV", "不省 KV"],
+      "cells": [
+        { "title": "Sliding Window", "sub": "只存最近的 token，省 KV", "color": "green" },
+        { "title": "Linear / Compressed", "sub": "看全局但看得粗略，KV 和计算都省", "color": "purple" },
+        { "title": "（没人做）", "sub": "只看局部，又全部存着", "color": "mute" },
+        { "title": "Sparse", "sub": "也看全局，但看得少：省计算，KV 全存", "color": "sparse" }
+      ],
+      "note": "省不省计算是另一回事：Sparse 省计算，但 KV 全部存着"
+    }
+  },
+  {
+    "id": "b020", "chapter": 1, "template": "bullets", "hold": 0.5, "kicker": "怎么混",
+    "say": "有了这四种，还要和 Full 混：一种按层混比例，一种是在同一层里并联两路分支。",
+    "caption": "和 Full 混：层间按比例，或层内并联分支。",
+    "source": "怎样省 00:05:25–00:05:50",
+    "data": {
+      "title": "怎么和 Full 混？",
+      "items": [
+        { "tag": "层间", "text": "每隔几层便宜层，加一层 Full，按固定比例循环", "color": "green" },
+        { "tag": "层内", "text": "同一层里并联：局部分支 + 稀疏 / 压缩分支", "color": "orange" }
+      ],
+      "note": "DeepSeek V4 与 MiniMax M3 走的是层内并联"
+    }
+  }
+]

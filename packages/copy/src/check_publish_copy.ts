@@ -23,9 +23,9 @@
 // Usage: feuille copy check <publish_dir> [--facts facts.json] [--strict]
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
-import { FeuilleError, roundHalfEven } from '@feuille/core'
+import { FeuilleError, facts as coreFacts, manifest as coreManifest, roundHalfEven } from '@feuille/core'
 
-// 平台硬约定（与 SKILL.md `## 各平台规格`、publish-playbook §2 同源）
+// 平台硬约定：titleMax 现取 @feuille/core manifest.PLATFORMS（单一事实源，纪律 7）
 export interface PlatformSpec {
   filename: string
   titleMax: number
@@ -38,7 +38,7 @@ export interface PlatformSpec {
 export const PLATFORM: Record<string, PlatformSpec> = {
   xiaohongshu: {
     filename: 'xiaohongshu.md',
-    titleMax: 20,
+    titleMax: coreManifest.PLATFORMS['xiaohongshu']!.titleMax,
     requiredH2: ['标题（20 字内）', '正文', '话题标签', '发布贴士'],
     bodySection: '正文',
     tagsSection: '话题标签',
@@ -46,7 +46,7 @@ export const PLATFORM: Record<string, PlatformSpec> = {
   },
   douyin: {
     filename: 'douyin.md',
-    titleMax: 30,
+    titleMax: coreManifest.PLATFORMS['douyin']!.titleMax,
     requiredH2: ['文案', '话题', '发布贴士'],
     bodySection: '文案',
     tagsSection: '话题',
@@ -54,7 +54,7 @@ export const PLATFORM: Record<string, PlatformSpec> = {
   },
   bilibili: {
     filename: 'bilibili.md',
-    titleMax: 80,
+    titleMax: coreManifest.PLATFORMS['bilibili']!.titleMax,
     requiredH2: ['标题', '简介', '标签', '发布贴士'],
     bodySection: '简介',
     tagsSection: '标签',
@@ -410,13 +410,17 @@ export function factNumbers(facts: Record<string, unknown> | null | undefined): 
 export function checkFactProvenance(
   path: string,
   platform: string,
-  facts: Record<string, unknown>,
+  facts: Record<string, unknown> | unknown[],
 ): string[] {
   const raw0 = readerText(path, platform)
   const raw = raw0.replace(/#[^\s#]+/g, ' ')
   const claimed = [...new Set(raw.match(/\d+(?:\.\d+)?/g) ?? [])].sort()
   if (claimed.length === 0) return []
-  const nums = factNumbers(facts)
+  // 统一合并平铺对象、music-facts/v1 numbers[] 与 tech-explainer 数组形态
+  const nums = new Set<number>([
+    ...(!Array.isArray(facts) ? factNumbers(facts) : []),
+    ...[...coreFacts.extractFactNumbers(facts)].map(Number).filter(Number.isFinite),
+  ])
   const untraced = claimed.filter((c) => {
     const cv = Number(c)
     return ![...nums].some((f) => cv === f || roundHalfEven(f) === cv || roundHalfEven(f * 10) / 10 === cv)

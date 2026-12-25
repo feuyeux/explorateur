@@ -19,6 +19,8 @@ import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+import { probeDuration, probeImageSize as ffprobeSize } from '../_shared/media.mjs'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
 
@@ -58,15 +60,13 @@ function run(cmd, argv, { allowFail = false } = {}) {
   }
   return r.status ?? 0
 }
-// 用 npx tsx 而不是 process.execPath：本机 process.execPath 是 DSH 宿主的 Electron
-// 二进制，跑本地逻辑没问题，但它的 fetch 出网失败（`TypeError: fetch failed`）——
-// 取字体子集那一步必须在普通 Node 下跑，否则「装得下但拉不到字体」。
-const feuille = (...a) => run('npx', ['--yes', 'tsx', join(USINE, 'packages/cli/src/main.ts'), ...a])
+// 统一走 pnpm exec tsx（遵循 AGENTS.md pnpm 统一工程基线，不调用 npx）。
+const feuille = (...a) => run('pnpm', ['exec', 'tsx', join(USINE, 'packages/cli/src/main.ts'), ...a])
 
 // ---------------------------------------------------------------- 1 源文件
 if (!SKIP_BUILD) {
   console.log('\n── 1/10 build_episode')
-  const r = spawnSync('npx', ['--yes', 'tsx', join(here, 'build_episode.mjs'),
+  const r = spawnSync('pnpm', ['exec', 'tsx', join(here, 'build_episode.mjs'),
     '--project', PROJECT, '--episode', String(EPISODE), '--out', OUT], { stdio: 'inherit', env: { ...process.env, HOME: HOME_DIR } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
@@ -129,8 +129,7 @@ console.log('\n── 6/10 配音词边界门（null token = 当场判死）')
     const last = d.tokens.filter((t) => t.end !== null).reduce((a, t) => Math.max(a, t.end), 0)
     const mp3 = join(OUT, 'tts', `${lang.locale}.mp3`)
     if (existsSync(mp3)) {
-      const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', mp3], { encoding: 'utf8' })
-      const dur = Number(r.stdout.trim())
+      const dur = probeDuration(mp3)
       if (Number.isFinite(dur) && dur + 0.05 < last) {
         console.error(`✖ ${lang.locale}：音频 ${dur.toFixed(2)}s 短于最后一个 token 的结束时间 ${last.toFixed(2)}s——缓存里是截断的 mp3，删掉 tts/${lang.locale}.* 重跑`)
         bad++
@@ -210,13 +209,6 @@ for (const fmt of FORMATS) {
 
   console.log(`\n── 10/10 check-edges（${fmt}）`)
   feuille('karaoke', 'check-edges', f.frames, '--skip', 'intro.png,outro.png')
-}
-
-function ffprobeSize(p) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', p], { encoding: 'utf8' })
-  if (r.status !== 0) return [0, 0]
-  const [w, h] = r.stdout.trim().split(',').map(Number)
-  return [w, h]
 }
 
 console.log(`\n✔ ep${EPISODE} 全链通过：海报 + 封面 ×3 + ${FORMATS.join(' / ')} 成片 + 四道机检`)

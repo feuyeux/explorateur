@@ -18,6 +18,10 @@ import { SECTIONS, sectionById } from './sources.mjs'
 import { chatWithRetry, grounded } from './curate.mjs'
 import { metaPerspective } from './content.mjs'
 import { normalizeQuotes } from './fetch.mjs'
+import { extractJsonObject } from '../../../packages/core/src/llm.ts'
+import { textSimilarity as similar } from '../../../packages/core/src/cluster.ts'
+
+export { extractJsonObject }
 
 /** 周报的时效衰减：半衰期 72 小时（日报是 12 小时）。一周的尺度上，三天前的头条不该被判成旧闻。 */
 const WEEK_HALF_LIFE_H = 72
@@ -70,65 +74,16 @@ export function materialsFor(items) {
   return items.map(materialsOf).join('\n')
 }
 
-/** 去掉标点与空白的归一化文本（echo 判定用）。 */
-function flat(text) {
-  return String(text ?? '').replace(/[\s，。；：、！？,.;:!?"'“”‘’（）()《》【】\-—…]/g, '')
-}
-
-/** 两个文本的相似度（字符二元组 Jaccard），只用于 echo 判定。 */
-function similar(a, b) {
-  const A = flat(a), B = flat(b)
-  if (!A || !B) return 0
-  const grams = (s) => {
-    const set = new Set()
-    for (let i = 0; i + 2 <= s.length; i++) set.add(s.slice(i, i + 2))
-    return set
-  }
-  const ga = grams(A), gb = grams(B)
-  if (!ga.size || !gb.size) return 0
-  let inter = 0
-  for (const g of ga) if (gb.has(g)) inter += 1
-  return inter / (ga.size + gb.size - inter)
-}
-
-/** 数字是不是「社区热度」（下载量 / 点赞 / 评分 / 评论）。 */
-// 「下载」单独出现不算热度（论文数据集下载、软件下载都是正文）；
-// 命中这组模式的才是「被点了多少下」：下载量 / 1734 次下载 / 点赞 / 评论数 / star。
-const HEAT = /下载量|下载次数|下载数|\d+\s*次下载|点赞|点踩|评论数|\d+\s*条评论|stars?\b/i
+/** 数字是不是「社区热度」（下载量 / 点赞 / 评分 / 评论）。单一事实源，check_weekly.mjs 复用。 */
+export const HEAT = /下载量|下载次数|下载数|\d+\s*次下载|点赞|点踩|评论数|\d+\s*条评论|stars?\b/i
 
 function hasHeat(text) {
   return HEAT.test(String(text ?? ''))
 }
 
-/**
- * 数字卡片的显示值：必须含数字、不能太长。
- *
- * **不在这里限定单位**（早先的版本只认一份单位白名单，结果「100 万 token」
- * 这类正常写法被判成坏值，5 张卡丢了 4 张）。值到底有没有出处由 grounded()
- * 判——这里只管「它是不是一个可展示的数字」。
- */
 function numericValueOk(value) {
   const v = String(value ?? '').trim()
   return /\d/.test(v) && v.length <= 18
-}
-
-// ────────────────────────────────────────────── JSON 抽取
-
-/** 从可能带围栏/前后缀的输出里抠出 JSON 对象。 */
-export function extractJsonObject(text) {
-  if (typeof text !== 'string') return null
-  let t = text.trim()
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)
-  if (fence) t = fence[1].trim()
-  const start = t.indexOf('{')
-  const end = t.lastIndexOf('}')
-  if (start < 0 || end <= start) return null
-  try {
-    const v = JSON.parse(t.slice(start, end + 1))
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : null
-  } catch {
-    return null
-  }
 }
 
 // ────────────────────────────────────────────── 校验：每一块都要能站住

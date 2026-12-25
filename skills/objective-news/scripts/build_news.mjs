@@ -8,8 +8,9 @@
 // **任一门禁红即非零退出**（验收看退出码）；门禁跑在 check_news.mjs。
 import { mkdirSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
+import { argv as coreArgv, html as coreHtml } from '../../../packages/core/src/index.ts'
 import { SOURCES, LANGUAGES, LANGUAGE_ORDER, STANCE_LABEL, languageEditions } from './sources.mjs'
 import { fetchAll } from './fetch.mjs'
 import { clusterItems, scoreCluster } from './cluster.mjs'
@@ -31,8 +32,7 @@ export const FLAGS = {
 }
 
 function arg(name, dflt) {
-  const i = process.argv.indexOf(FLAGS[name] ?? '--' + name)
-  return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt
+  return coreArgv.argValue(process.argv, FLAGS[name] ?? '--' + name) ?? dflt
 }
 const has = (name) => process.argv.includes(FLAGS[name] ?? '--' + name)
 
@@ -134,7 +134,6 @@ async function main() {
       lang: ed.lang,
       langId: ed.lang,
       locale: ed.locale,
-      label: '',
       nativeName: ed.nativeName,
       pageFile: `news-${ed.locale}.html`,
       counts: {
@@ -189,13 +188,7 @@ async function main() {
   console.log(`[objective-news] 总览 index.html + ${ledger.editions.length} 个语种页`)
 }
 
-function isMainModule() {
-  const entry = process.argv[1]
-  if (!entry) return false
-  try { return pathToFileURL(resolve(entry)).href === import.meta.url } catch { return false }
-}
-const isMain = isMainModule()
-if (isMain) {
+if (coreHtml.isMainModule(import.meta.url)) {
   main().catch((e) => {
     console.error('[objective-news] 失败：', e?.stack ?? e)
     process.exit(1)

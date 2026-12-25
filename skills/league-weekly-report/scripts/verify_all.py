@@ -45,6 +45,8 @@ SELFTESTS: list[tuple[str, list[str]]] = [
      [sys.executable, str(HERE / "check_pages.py"), "--selftest"]),
     ("check_roster（球员称呼口径 + 缺字段/重名反例）",
      [sys.executable, str(HERE / "check_roster.py"), "selftest"]),
+    ("build_publish_facts（发布词数字溯源表派生与自检）",
+     [sys.executable, str(HERE / "build_publish_facts.py"), "--selftest"]),
 ]
 
 

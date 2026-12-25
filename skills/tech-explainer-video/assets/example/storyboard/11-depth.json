@@ -1,0 +1,56 @@
+[
+  {
+    "id": "b072", "chapter": 9, "template": "hero", "hold": 0.55, "kicker": "深度 · looped transformer",
+    "say": "最后看深度。宽度上的探索差不多了，今年的新方向是让模型变深：同一组层反复跑。",
+    "caption": "从宽度转向深度：同一组层反复跑，不加参数。",
+    "source": "深度 00:34:28–00:34:50",
+    "data": {
+      "big": "从宽度，转向深度", "size": 106, "color": "orange",
+      "title": "looped transformer：同一组层反复跑",
+      "sub": "不加参数，用更多计算换更深的模型"
+    }
+  },
+  {
+    "id": "b073", "chapter": 9, "template": "paper", "hold": 0.65, "kicker": "Inkling 2 Mini",
+    "say": "11 月 20 号，Thinking Machines 开源了 Inkling 2 Mini：首尾各跑一遍，中间两个 block 共享权重跑三遍。",
+    "caption": "Inkling 2 Mini：实际过 48 层，只存 24 层参数。",
+    "source": "深度 00:34:49–00:35:10",
+    "data": {
+      "tag": "论文 · Thinking Machines",
+      "title": "Looped Transformer: Same Weights, More Depth",
+      "quote": "首尾各跑一遍，中间 12 层共享权重跑三遍：实际过了 **48 层**，只存 **24 层**的参数。",
+      "source": "Inkling 2 Mini · 2026-11-20 开源 · 24 层 = 4 个 6 层 block",
+      "stamp": "48 层 / 24 层", "stampColor": "orange"
+    }
+  },
+  {
+    "id": "b074", "chapter": 9, "template": "loopLayers", "hold": 0.65, "kicker": "怎么排",
+    "say": "怎么排？24 层分成四个六层的 block：首尾各跑一遍，中间两个 block 共享权重各跑三遍。",
+    "caption": "4 个 6 层 block：首尾 ×1，中间 12 层共享 ×3。",
+    "source": "深度 00:34:49–00:35:20",
+    "data": {
+      "blocks": [
+        { "label": "首 6 层", "count": 6, "times": 1 },
+        { "label": "中 6 层", "count": 6, "times": 3, "color": "orange" },
+        { "label": "中 6 层", "count": 6, "times": 3, "color": "orange" },
+        { "label": "尾 6 层", "count": 6, "times": 1 }
+      ],
+      "note": "上一遍的输出经 gate 传进下一遍；gate 初始关闭，训练可以从「不循环」的模型平滑起步"
+    }
+  },
+  {
+    "id": "b075", "chapter": 9, "template": "bullets", "hold": 0.65, "kicker": "looped 的下一步",
+    "say": "实验发现循环中间层比循环首尾收益更大。三天后，智谱发布了 GLM-5.4，第一个 looped 旗舰，但没说哪些层循环、循环几次。",
+    "caption": "3 天后智谱 GLM-5.4：首个 looped 旗舰，细节未公布。",
+    "source": "深度 00:35:07–00:35:49",
+    "data": {
+      "title": "looped 的下一步",
+      "items": [
+        { "tag": "实验", "text": "循环中间层比循环首尾收益更大", "color": "orange" },
+        { "tag": "gate", "text": "上一遍结果经 gate 进下一遍，初始关闭", "color": "yellow" },
+        { "tag": "GLM-5.4", "text": "3 天后智谱发布：首个 looped 旗舰；哪些层循环、几次未公开", "color": "purple" }
+      ],
+      "note": "安全加固之后才开源权重"
+    }
+  }
+]

@@ -12,7 +12,8 @@
 //   mod 2N，把 πn²/N 的参数压回 [0, 2π) 再取三角函数，大 N 下不丢精度。
 // - WAV 只伺候 RIFF/PCM（Python wave 模块同款限制）：读到非 PCM 直接报错，
 //   不静默当成别的格式。
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 import { FeuilleError } from './errors.js'
 
@@ -158,5 +159,40 @@ export function readWav(path: string): WavInfo {
     throw new FeuilleError(`${path} 缺 fmt / data 块，读不出音频`)
   }
   return { sampleRate, channels, data }
+}
+
+/** 构造 44 字节 RIFF/PCM WAV 头（全仓唯一实现，供 bgm / explainer 等共用）。 */
+export function wavHeader(
+  dataBytes: number,
+  opts: { sampleRate?: number; channels?: number; bitsPerSample?: number } = {},
+): Buffer {
+  const sampleRate = opts.sampleRate ?? 48000
+  const channels = opts.channels ?? 2
+  const bitsPerSample = opts.bitsPerSample ?? 16
+  const width = bitsPerSample / 8
+  const hdr = Buffer.alloc(44)
+  hdr.write('RIFF', 0, 'latin1')
+  hdr.writeUInt32LE(36 + dataBytes, 4)
+  hdr.write('WAVEfmt ', 8, 'latin1')
+  hdr.writeUInt32LE(16, 16)
+  hdr.writeUInt16LE(1, 20)
+  hdr.writeUInt16LE(channels, 22)
+  hdr.writeUInt32LE(sampleRate, 24)
+  hdr.writeUInt32LE(sampleRate * channels * width, 28)
+  hdr.writeUInt16LE(channels * width, 32)
+  hdr.writeUInt16LE(bitsPerSample, 34)
+  hdr.write('data', 36, 'latin1')
+  hdr.writeUInt32LE(dataBytes, 40)
+  return hdr
+}
+
+/** 把裸 PCM 字节流封装成 RIFF/PCM WAV 落盘（自动建父目录）。 */
+export function writeWav(
+  path: string,
+  pcm: Buffer,
+  opts: { sampleRate?: number; channels?: number; bitsPerSample?: number } = {},
+): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, Buffer.concat([wavHeader(pcm.length, opts), pcm]))
 }
 

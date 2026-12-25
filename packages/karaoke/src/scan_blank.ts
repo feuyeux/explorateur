@@ -17,20 +17,9 @@ import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import sharp from 'sharp'
+import { FeuilleError, platform, whiteRatio } from '@feuille/core'
 
-import { FeuilleError, platform } from '@feuille/core'
-
-/** 近纯白像素占比（resize 160×90 = 14400 px，min(R,G,B) >= 250）。 */
-export async function whiteRatio(png: string): Promise<number> {
-  const { data } = await sharp(png).removeAlpha().resize(160, 90).raw()
-    .toBuffer({ resolveWithObject: true })
-  let white = 0
-  for (let i = 0; i < data.length; i += 3) {
-    if (data[i]! >= 250 && data[i + 1]! >= 250 && data[i + 2]! >= 250) white++
-  }
-  return white / 14400
-}
+export { whiteRatio }
 
 /** 采一串帧，报白帧。返回 true = 无白帧。 */
 export async function scan(video: string, fps: number, maxWhite: number): Promise<boolean> {

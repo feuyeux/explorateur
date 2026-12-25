@@ -59,7 +59,7 @@ python3 <skill>/scripts/build_publish_facts.py --week build/week.json \
 一条命令跑全部离线回归：
 
 ```bash
-python3 <skill>/scripts/verify_all.py            # 9 环 selftest
+python3 <skill>/scripts/verify_all.py            # 10 环 selftest
 python3 <skill>/scripts/verify_all.py --report build/report.json --png build/png/
 ```
 
@@ -185,7 +185,7 @@ python3 <skill>/scripts/check_roster.py selftest
 
 拥有模块：（无）
 
-本 skill 是**纯说明书 + 脚本**：事实源解析、版面组装、渲染编排与判据机检都在本目录的 `scripts/` 里（Python，见下节豁免口径），**不拥有任何 `packages/` 模块**。渲染能力（浏览器解析、字体、像素管线）全部走 `@feuille/poster` 与 `@feuille/core` 的唯一实现，**不另写一份**。事实源见 `ownership.json`，由 @feuille/gate 的 vitest 门禁（`pnpm verify`）与本段双向机检。
+本 skill 是**纯说明书 + 脚本**：事实源解析、版面组装、渲染编排与判据机检都在本目录的 `scripts/` 里（Python，见仓库根 `AGENTS.md` 工程约定），**不拥有任何 `packages/` 模块**。渲染能力（浏览器解析、字体、像素管线）全部走 `@feuille/poster` 与 `@feuille/core` 的唯一实现，**不另写一份**。事实源见 `ownership.json`，由 @feuille/gate 的 vitest 门禁（`pnpm verify`）与本段双向机检。
 
 ## References
 

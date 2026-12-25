@@ -363,9 +363,4 @@
 
 ### 复验方法
 
-```bash
-# 逐条抓取候选 feed：判 XML 合法性、条目数、最新条目日期（见 examples/objective-news/_scratch/ 的 verify*.mjs 草稿）
-node verify.mjs --json verify-result.json
-```
-
-判定：HTTP 200 + 解析出 item/entry + 最新日期 ≥ 当月在2026-12 才 PASS；否则 FAIL/WEAK 并记录原因。
+使用 `pnpm exec tsx skills/objective-news/scripts/build_news.mjs --langs <lang> --no-llm --out <tmp>` 实测候选源（HTTP 200 + 解析出有效 item/entry + 最新日期落在 24h 窗内即 PASS；否则记入淘汰清单）。

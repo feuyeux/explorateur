@@ -1,0 +1,6 @@
+[
+  { "id": "fps", "value": "30", "beats": ["b01"], "source": "模板示例 · meta.fps" },
+  { "id": "beats", "value": "79", "beats": ["b02"], "source": "模板示例 · 正式演示项目体量" },
+  { "id": "frames", "value": "20429", "beats": ["b02"], "source": "模板示例 · 正式演示项目体量" },
+  { "id": "duration", "value": "681 s", "beats": ["b02"], "source": "模板示例 · 正式演示项目体量" }
+]

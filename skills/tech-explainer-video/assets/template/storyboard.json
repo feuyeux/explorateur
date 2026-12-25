@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "slug": "tech-explainer-template",
+    "title": "最小示例：3 个 beat 跑通一条线",
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "tts": { "voice": "zh-CN-YunxiNeural", "rate": "+8%", "pitch": "+0Hz" }
+  },
+  "chapters": [
+    { "id": "ch1", "label": "是什么" },
+    { "id": "ch2", "label": "怎么做" }
+  ],
+  "beats": [
+    {
+      "id": "b01",
+      "chapter": null,
+      "template": "hero",
+      "kicker": "最小示例",
+      "say": "一段 1080p 三十帧的视频，每秒就是三十张画面。",
+      "caption": "1080p30：每秒 30 帧。",
+      "hold": 0.45,
+      "data": {
+        "big": "30",
+        "size": 220,
+        "color": "orange",
+        "title": "帧 / 秒",
+        "sub": "1920×1080 的画面，每秒截 30 张"
+      },
+      "source": "模板示例"
+    },
+    {
+      "id": "b02",
+      "chapter": 0,
+      "template": "stats",
+      "kicker": "一条成片的体量",
+      "say": "一条七十九个 beat 的成片，一共两万零四百二十九帧，大约十一分钟。",
+      "caption": "79 beats = 20429 帧 = 681 秒。",
+      "hold": 0.45,
+      "data": {
+        "kind": "cards",
+        "items": [
+          { "value": "79", "label": "beats", "color": "orange" },
+          { "value": "20429", "label": "帧", "color": "blue" },
+          { "value": "681 s", "label": "时长", "sub": "11 分 21 秒", "color": "green" }
+        ],
+        "note": "时长由旁白决定：每个 beat 的帧数 = ceil((trim + hold) × fps)"
+      },
+      "source": "模板示例"
+    },
+    {
+      "id": "b03",
+      "chapter": 1,
+      "template": "bullets",
+      "kicker": "改稿成本",
+      "say": "改一条 beat，只重合成这条旁白、只重渲这段画面，其余全部复用缓存。",
+      "caption": "改一条 beat：只重做一个片段。",
+      "hold": 0.45,
+      "data": {
+        "title": "增量迭代",
+        "items": [
+          { "tag": "TTS", "text": "内容寻址缓存：同一句话只合成一次", "color": "orange" },
+          { "tag": "画面", "text": "缓存键 = beat 内容 + 帧数 + 舞台哈希", "color": "green" },
+          { "tag": "混流", "text": "视频流 -c:v copy 直接拼接", "color": "blue" }
+        ],
+        "note": "所以改稿成本是秒级，不是整片重做。"
+      },
+      "source": "模板示例"
+    }
+  ]
+}

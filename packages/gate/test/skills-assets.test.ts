@@ -4,8 +4,8 @@
 // （好账本必过 + 占位符/未知来源/缺 source 必抓）。把它挂进 vitest，改坏
 // 判据时 `pnpm verify` 当场红，而不是等交付前才有人跑。
 //
-// 含墨扫描（ink-scan.mjs）依赖 ffmpeg，跨平台 CI 不保证有；它的
-// `--self-test` 保留为产线前置检查（两条命令都写在 assets/template/README.md）。
+// 含墨扫描（feuille music scan-ink）依赖 ffmpeg，跨平台 CI 不保证有；
+// 其反向自测挂在 packages/music/test/music.test.ts。
 import { describe, expect, test } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -39,11 +39,9 @@ describe('music-annotate-video 资产判据', () => {
 // 「判据脚本自己带反向验证」——但反向验证只有被跑才算数：改坏 standings.py
 // 的队名解析时，光靠「文档写了会抓」不成立，得让 `pnpm verify` 当场红。
 //
-// cwd 固定在 skill 目录：那一环用 `node --import tsx`，node 按 cwd 解析 tsx
-// （tsx 装在 usine/node_modules），从仓库根跑会 ERR_MODULE_NOT_FOUND——
-// 那是环境错，不是判据错，不该让门禁红成别的意思。
+// cwd 固定在 skill 目录：渲染自检走 `node --import tsx`（tsx 在仓库根 node_modules）。
 describe('league-weekly-report 判据 selftest', () => {
-  test('全验收 9 环全过（任一环非零 = 门禁红）', () => {
+  test('全验收 10 环全过（任一环非零 = 门禁红）', () => {
     const py = findPython()
     expect(py, 'PATH 上找不到 Python（≥3.10）——本 skill 的判据是 Python 脚本，'
       + '门禁不能因为「跑不了」就当过').not.toBeNull()
@@ -54,6 +52,6 @@ describe('league-weekly-report 判据 selftest', () => {
     })
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
     expect(r.status, out).toBe(0)
-    expect(out).toContain('9/9 环通过')
+    expect(out).toContain('10/10 环通过')
   }, 600_000)
 })

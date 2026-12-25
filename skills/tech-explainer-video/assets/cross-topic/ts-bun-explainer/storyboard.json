@@ -1,0 +1,686 @@
+{
+  "meta": {
+    "slug": "ts-bun-explainer",
+    "title": "TypeScript 擦掉类型，Bun 接住 JavaScript",
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "tts": { "voice": "zh-CN-YunxiNeural", "rate": "+8%", "pitch": "+0Hz" }
+  },
+  "chapters": [
+    { "id": "erase", "label": "类型擦除" },
+    { "id": "struct", "label": "结构类型" },
+    { "id": "unerasable", "label": "擦不掉的" },
+    { "id": "bun", "label": "Bun 引擎" },
+    { "id": "pipeline", "label": "运行链路" },
+    { "id": "jit", "label": "JIT 阶梯" },
+    { "id": "allinone", "label": "一体运行" },
+    { "id": "conclusion", "label": "对比结论" }
+  ],
+  "beats": [
+    {
+      "id": "b001",
+      "chapter": null,
+      "template": "hero",
+      "kicker": "开场",
+      "say": "TypeScript 的类型在运行时一个字节都不剩，可 Bun 却敢直接跑 .ts 文件。这中间到底发生了什么？",
+      "caption": "类型在运行时 0 字节，Bun 为什么能直接跑 .ts？",
+      "hold": 0.55,
+      "data": {
+        "emoji": "⚡",
+        "big": "TS",
+        "size": 190,
+        "color": "orange",
+        "title": "类型只活在编译期",
+        "sub": "TypeScript 原理 × Bun 运行机制",
+        "chips": ["类型擦除", "JavaScriptCore", "Zig"]
+      },
+      "source": "本期主题"
+    },
+    {
+      "id": "b002",
+      "chapter": null,
+      "template": "steps",
+      "kicker": "四个问题",
+      "say": "今天回答四个问题：类型去哪了、Bun 是谁、它怎么跑起来、为什么它敢说一体化。",
+      "caption": "四个问题：类型去哪 · Bun 是谁 · 怎么跑 · 为什么一体化。",
+      "hold": 0.45,
+      "data": {
+        "steps": [
+          { "n": 1, "title": "类型去哪了", "sub": "编译期擦除", "color": "orange" },
+          { "n": 2, "title": "Bun 是谁", "sub": "Zig + JavaScriptCore", "color": "blue" },
+          { "n": 3, "title": "怎么跑起来", "sub": "转译 · 字节码 · JIT", "color": "green" },
+          { "n": 4, "title": "为什么一体化", "sub": "一个二进制全装", "color": "purple" }
+        ],
+        "note": "一条主线：TypeScript 擦掉类型，Bun 接住剩下的 JavaScript"
+      },
+      "source": "本期结构"
+    },
+    {
+      "id": "b003",
+      "chapter": null,
+      "template": "bullets",
+      "kicker": "两个主角",
+      "say": "先认一下本期两个主角：微软 2012 年发布的 TypeScript，和 Oven 出品的 Bun。",
+      "caption": "本期两个主角：TypeScript 与 Bun。",
+      "hold": 0.45,
+      "data": {
+        "title": "两个主角",
+        "items": [
+          { "tag": "TypeScript", "text": "微软 2012 年公开预览，JavaScript 的超集，补上静态类型", "color": "blue" },
+          { "tag": "Bun", "text": "Oven 出品，Zig 写的运行时，内核用 WebKit 的 JavaScriptCore", "color": "orange" },
+          { "tag": "交集", "text": "Bun 原生认识 .ts 与 .tsx，不需要先装转译工具链", "color": "green" }
+        ]
+      },
+      "source": "TypeScript 0.8（2012） · Bun 官方文档"
+    },
+    {
+      "id": "b004",
+      "chapter": 0,
+      "template": "bullets",
+      "kicker": "① 类型擦除 · TypeScript 做什么",
+      "say": "先说 TypeScript。它是 JavaScript 的超集：任何合法的 JS 都是合法的 TS，多出来的只有类型注解。",
+      "caption": "TypeScript = JavaScript + 类型；类型只是注解。",
+      "hold": 0.45,
+      "data": {
+        "title": "TypeScript 做的三件事",
+        "items": [
+          { "tag": "加", "text": "给变量、参数、返回值写上类型注解", "color": "blue" },
+          { "tag": "查", "text": "编译期做静态类型检查，提前拦住错用", "color": "orange" },
+          { "tag": "擦", "text": "输出时把类型注解全部删掉，只留普通 JS", "color": "green" }
+        ],
+        "active": 2,
+        "note": "第三件事最关键：类型是给编译器看的，不是给浏览器看的"
+      },
+      "source": "TypeScript 设计目标"
+    },
+    {
+      "id": "b005",
+      "chapter": 0,
+      "template": "versus",
+      "kicker": "② 编译前后",
+      "say": "看一段最普通的代码：左边是 TypeScript，右边是编译出来的 JavaScript。",
+      "caption": "左边 TS，右边编译后的 JS：只删类型，不改逻辑。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "TypeScript",
+          "sub": "你写的",
+          "color": "blue",
+          "ghost": "TS",
+          "items": ["const n: number = 1", "function f(x: string) {}"]
+        },
+        "right": {
+          "title": "JavaScript",
+          "sub": "编译后的",
+          "color": "green",
+          "ghost": "JS",
+          "items": ["const n = 1", "function f(x) {}"]
+        },
+        "foot": "类型注解 : number、: string 在输出里全部消失"
+      },
+      "source": "TS 编译行为示意"
+    },
+    {
+      "id": "b006",
+      "chapter": 0,
+      "template": "steps",
+      "kicker": "③ tsc 的三步",
+      "say": "tsc 的工作可以拆成三步：先解析语法，再做类型检查，最后把类型擦掉、输出 JavaScript。",
+      "caption": "tsc 三步：解析 → 类型检查 → 擦除并输出 JS。",
+      "hold": 0.45,
+      "data": {
+        "steps": [
+          { "n": 1, "title": "解析", "sub": "把源码读成语法树", "color": "blue" },
+          { "n": 2, "title": "类型检查", "sub": "按类型规则逐处核对", "color": "orange" },
+          { "n": 3, "title": "擦除输出", "sub": "删掉类型，产出 JS", "color": "green" }
+        ],
+        "active": 1,
+        "note": "报错发生在第 2 步；第 3 步产出的 JS 里已经没有任何类型信息"
+      },
+      "source": "tsc 编译管线"
+    },
+    {
+      "id": "b007",
+      "chapter": 0,
+      "template": "hero",
+      "kicker": "④ 残留量",
+      "say": "所以 TypeScript 编译后的 JavaScript 里，类型信息的残留量是零。",
+      "caption": "编译产物里，类型信息残留 0 字节。",
+      "hold": 0.55,
+      "data": {
+        "big": "0",
+        "size": 220,
+        "color": "green",
+        "title": "字节的类型信息留在运行时",
+        "sub": "interface、type、泛型标注——全部在编译期消失"
+      },
+      "source": "类型擦除语义"
+    },
+    {
+      "id": "b008",
+      "chapter": 1,
+      "template": "bullets",
+      "kicker": "① 结构类型",
+      "say": "TypeScript 的类型系统是结构化的：两个类型能不能互换，只看结构像不像，不看名字。",
+      "caption": "结构类型：看形状，不看名字。",
+      "hold": 0.45,
+      "data": {
+        "title": "结构类型：鸭子类型的编译期版本",
+        "items": [
+          { "tag": "看形状", "text": "字段齐全、类型对得上，就兼容", "color": "blue" },
+          { "tag": "不看名字", "text": "不需要显式 implements，名称不同也没关系", "color": "green" },
+          { "tag": "代价", "text": "错误提示有时会指向奇怪的位置", "color": "yellow" }
+        ],
+        "active": 0
+      },
+      "source": "TypeScript 类型系统（structural typing）"
+    },
+    {
+      "id": "b009",
+      "chapter": 1,
+      "template": "versus",
+      "kicker": "② 名义 vs 结构",
+      "say": "对比一下：Java、C++ 这类名义类型按名字判断，TypeScript 按形状判断。",
+      "caption": "名义类型看名字；TypeScript 看形状。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "名义类型",
+          "sub": "Java · C++",
+          "color": "blue",
+          "ghost": "名称",
+          "items": ["按类型名字判断兼容", "必须显式 implements", "重构改名要全链路改"]
+        },
+        "right": {
+          "title": "结构类型",
+          "sub": "TypeScript",
+          "color": "green",
+          "ghost": "结构",
+          "items": ["按字段形状判断兼容", "字段齐全就能互换", "类型可以「长出来」"]
+        },
+        "foot": "名字不同、形状相同的两个对象，在 TS 里可以直接互换"
+      },
+      "source": "名义类型 vs 结构类型"
+    },
+    {
+      "id": "b010",
+      "chapter": 1,
+      "template": "bullets",
+      "kicker": "③ 类型推导",
+      "say": "而且大多数时候，你根本不用写类型：TypeScript 会从字面量自动推导。",
+      "caption": "类型推导：多数时候不用写，编译器自己算。",
+      "hold": 0.45,
+      "data": {
+        "title": "类型推导",
+        "items": [
+          { "tag": "字面量", "text": "const n = 1 自动推导成字面量类型 1", "color": "orange" },
+          { "tag": "函数", "text": "参数和返回值都能从实现反推", "color": "blue" },
+          { "tag": "兜底", "text": "推不出来才标 any，再用类型注解补上", "color": "mute" }
+        ],
+        "note": "写得多不如推得准：类型注解留给公共接口"
+      },
+      "source": "TypeScript 类型推导"
+    },
+    {
+      "id": "b011",
+      "chapter": 1,
+      "template": "hero",
+      "kicker": "④ 起点",
+      "say": "TypeScript 最早在 2012 年公开预览，由 Anders Hejlsberg 主导设计，当时的目标就是给 JavaScript 补上类型。",
+      "caption": "2012 年 TypeScript 0.8 公开预览，Anders Hejlsberg 主导。",
+      "hold": 0.55,
+      "data": {
+        "big": "2012",
+        "size": 190,
+        "color": "blue",
+        "title": "TypeScript 0.8 公开预览",
+        "sub": "Anders Hejlsberg 主导 · 微软出品",
+        "chips": ["2012 预览", "2014 发布 1.0"]
+      },
+      "source": "微软 TypeScript 发布历史"
+    },
+    {
+      "id": "b012",
+      "chapter": 2,
+      "template": "bullets",
+      "kicker": "① 擦不掉的语法",
+      "say": "但并不是所有语法都能被擦掉。有四类写法会生成真正的运行时代码。",
+      "caption": "这四类语法会生成运行时代码，擦不掉。",
+      "hold": 0.45,
+      "data": {
+        "title": "擦不掉的四种语法",
+        "items": [
+          { "tag": "enum", "text": "枚举会编译成一个双向映射对象", "color": "red" },
+          { "tag": "namespace", "text": "命名空间会生成一个函数当容器", "color": "orange" },
+          { "tag": "参数属性", "text": "constructor(private x) 会自动生成 this.x = x", "color": "yellow" },
+          { "tag": "装饰器", "text": "会留下运行时的包装代码", "color": "purple" }
+        ],
+        "note": "它们不是类型，是语法糖——运行时真的要做点什么"
+      },
+      "source": "TypeScript 可擦除语法规则"
+    },
+    {
+      "id": "b013",
+      "chapter": 2,
+      "template": "table",
+      "kicker": "② 能擦 vs 不能擦",
+      "say": "把这些语法一张表列出来：哪些能擦，哪些不能。",
+      "caption": "能擦的是纯类型；不能擦的是要生成代码的语法糖。",
+      "hold": 0.5,
+      "data": {
+        "cols": ["语法", "能擦掉吗", "原因"],
+        "rows": [
+          ["类型注解", { "t": "能", "color": "green" }, "纯编译期信息"],
+          ["interface / type", { "t": "能", "color": "green" }, "只描述形状，无产物"],
+          ["enum", { "t": "不能", "color": "red" }, "生成双向映射对象"],
+          ["namespace", { "t": "不能", "color": "red" }, "生成函数容器"],
+          ["参数属性", { "t": "不能", "color": "red" }, "自动赋值 this.x"]
+        ],
+        "note": "结论：只要语法能在运行前抹掉，就能被原生擦除执行"
+      },
+      "source": "TypeScript 语法删除规则"
+    },
+    {
+      "id": "b014",
+      "chapter": 2,
+      "template": "hero",
+      "kicker": "③ 只许可擦除",
+      "say": "TypeScript 5.8 干脆加了一个开关 erasableSyntaxOnly：只许写能被擦掉的语法。",
+      "caption": "TypeScript 5.8：erasableSyntaxOnly 只允许可擦除语法。",
+      "hold": 0.55,
+      "data": {
+        "big": "5.8",
+        "size": 200,
+        "color": "yellow",
+        "title": "erasableSyntaxOnly",
+        "sub": "只许写能被擦掉的语法，为「原生直接跑」铺路"
+      },
+      "source": "TypeScript 5.8 发布说明（2025）"
+    },
+    {
+      "id": "b015",
+      "chapter": 3,
+      "template": "hero",
+      "kicker": "① Bun 是什么",
+      "say": "现在看第二个主角：Bun。它是 Zig 写的 JavaScript 运行时，内核用的是 WebKit 的 JavaScriptCore。",
+      "caption": "Bun：Zig 写的运行时，内核是 JavaScriptCore。",
+      "hold": 0.55,
+      "data": {
+        "emoji": "🥟",
+        "big": "Bun",
+        "size": 190,
+        "color": "orange",
+        "title": "Zig 写的 JavaScript 运行时",
+        "sub": "引擎不是 V8，而是 WebKit 的 JavaScriptCore",
+        "chips": ["Zig 实现", "JavaScriptCore", "一体化工具链"]
+      },
+      "source": "Bun 官方文档"
+    },
+    {
+      "id": "b016",
+      "chapter": 3,
+      "template": "bullets",
+      "kicker": "② 一个二进制",
+      "say": "它的思路是把平常要装的一堆东西塞进一个二进制：运行时、包管理、打包器、测试运行器，还有内置的 TypeScript 转译器。",
+      "caption": "一个二进制：运行时 + 包管理 + 打包 + 测试 + 转译器。",
+      "hold": 0.45,
+      "data": {
+        "title": "一个二进制里装了什么",
+        "items": [
+          { "tag": "运行时", "text": "直接执行 JS、TS、JSX，内置转译器", "color": "orange" },
+          { "tag": "包管理", "text": "bun install：读 package.json，装 node_modules", "color": "blue" },
+          { "tag": "打包", "text": "Bun.build：内置打包器与代码分割", "color": "green" },
+          { "tag": "测试", "text": "bun test：内置测试运行器与 watch", "color": "purple" }
+        ],
+        "note": "不用再拼 node + tsc + esbuild + jest 的组合"
+      },
+      "source": "Bun 官方文档"
+    },
+    {
+      "id": "b017",
+      "chapter": 3,
+      "template": "versus",
+      "kicker": "③ Node vs Bun",
+      "say": "和 Node.js 放在一起对比：语言、引擎、工具链的形态都不一样。",
+      "caption": "Node：V8 + 外部工具链；Bun：JavaScriptCore + 内置工具链。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "Node.js",
+          "sub": "2009 年 · V8",
+          "color": "blue",
+          "ghost": "Node",
+          "items": ["V8 引擎，C++ 实现", "运行时与工具链分离", "TS 要另配 tsc 或转译器"]
+        },
+        "right": {
+          "title": "Bun",
+          "sub": "2022 年 · JSC",
+          "color": "orange",
+          "ghost": "Bun",
+          "items": ["JavaScriptCore 引擎", "Zig 实现运行时", "TS 转译与工具链内置"]
+        },
+        "foot": "同一个 .ts 文件：Node 要先转译，Bun 直接读"
+      },
+      "source": "Node.js 与 Bun 官方文档"
+    },
+    {
+      "id": "b018",
+      "chapter": 3,
+      "template": "stats",
+      "kicker": "④ 关键年份",
+      "say": "Bun 的首个公开版本在 2022 年 7 月，2023 年 9 月 8 日发布正式版 1.0。",
+      "caption": "Bun：2022 年公开，2023-09-08 发布 1.0。",
+      "hold": 0.45,
+      "data": {
+        "kind": "cards",
+        "items": [
+          { "value": "1.0", "label": "Bun 正式版", "sub": "2023-09-08", "color": "orange" },
+          { "value": "Zig", "label": "运行时实现语言", "sub": "编译型系统语言", "color": "blue" },
+          { "value": "JSC", "label": "JavaScript 引擎", "sub": "来自 WebKit", "color": "green" }
+        ],
+        "note": "2022 年 7 月首次公开 · 2023 年 9 月发布 1.0"
+      },
+      "source": "Bun 发布记录"
+    },
+    {
+      "id": "b019",
+      "chapter": 4,
+      "template": "flow",
+      "kicker": "① 五步链路",
+      "say": "那么在 Bun 里，一个 .ts 文件从读到执行要经过哪几步？五步。",
+      "caption": "一个 .ts 文件的五步：读入 → 擦类型 → 解析 → 字节码 → 执行。",
+      "hold": 0.5,
+      "data": {
+        "active": 1,
+        "nodes": [
+          { "label": "读入 .ts", "sub": "读文件内容", "color": "blue" },
+          { "label": "擦除类型", "sub": "内置转译器", "color": "orange" },
+          { "label": "解析", "sub": "JavaScriptCore 建 AST", "color": "green" },
+          { "label": "字节码", "sub": "JSC 编译器产出", "color": "yellow" },
+          { "label": "执行", "sub": "解释器 / JIT", "color": "purple" }
+        ],
+        "note": "从第 2 步开始，剩下的就是一份普通的 JavaScript"
+      },
+      "source": "Bun 运行时管线"
+    },
+    {
+      "id": "b020",
+      "chapter": 4,
+      "template": "bullets",
+      "kicker": "② 转译器做什么",
+      "say": "注意：Bun 的转译器只做语法变换，不做类型检查。它把类型擦掉，不会告诉你类型写错了。",
+      "caption": "Bun 只擦类型，不做类型检查。",
+      "hold": 0.45,
+      "data": {
+        "title": "转译器做什么、不做什么",
+        "items": [
+          { "tag": "做", "text": "TypeScript 类型擦除、JSX 转换、ESM 与 CommonJS 互转", "color": "green" },
+          { "tag": "不做", "text": "类型检查、类型报错、严格的跨文件语义分析", "color": "red" },
+          { "tag": "所以", "text": "类型安全仍然交给 tsc 或编辑器里的语言服务", "color": "blue" }
+        ],
+        "note": "两者分工：Bun 管跑得快，tsc 管对不对"
+      },
+      "source": "Bun 官方文档 · TypeScript"
+    },
+    {
+      "id": "b021",
+      "chapter": 4,
+      "template": "hero",
+      "kicker": "③ 不检查的代价",
+      "say": "只跑 bun run、不做类型检查，类型错误会悄悄溜进运行时。生产项目要再跑一次 tsc。",
+      "caption": "只跑 bun 不做检查：类型错误会溜进运行时，记得再跑 tsc。",
+      "hold": 0.55,
+      "data": {
+        "big": "不检查",
+        "size": 150,
+        "color": "red",
+        "title": "转译不等于类型安全",
+        "sub": "bun run 负责快；tsc --noEmit 负责对"
+      },
+      "source": "Bun 官方文档 · TypeScript"
+    },
+    {
+      "id": "b022",
+      "chapter": 4,
+      "template": "paper",
+      "kicker": "④ 官方口径",
+      "say": "Bun 的官方文档也是这个口径：内置转译器直接处理 .ts 和 .tsx，需要类型检查请用 tsc。",
+      "caption": "官方文档：Bun 内置转译 .ts，类型检查请用 tsc。",
+      "hold": 0.55,
+      "data": {
+        "tag": "官方口径 · 要点转述",
+        "title": "Bun 对 TypeScript 的支持",
+        "quote": "内置转译器直接执行 **.ts 与 .tsx**；它不做类型检查——需要类型安全时，请单独运行 **tsc --noEmit**。",
+        "source": "Bun 官方文档 · TypeScript 一节（要点转述）",
+        "stamp": "tsc",
+        "stampColor": "blue",
+        "rotate": -1.4
+      },
+      "source": "Bun 官方文档 · TypeScript"
+    },
+    {
+      "id": "b023",
+      "chapter": 5,
+      "template": "steps",
+      "kicker": "① JSC 四档",
+      "say": "接下来引擎登场。JavaScriptCore 的执行是分层的，一共四档，越往上越激进。",
+      "caption": "JavaScriptCore 四档：LLInt → Baseline → DFG → FTL。",
+      "hold": 0.45,
+      "data": {
+        "steps": [
+          { "n": 1, "title": "LLInt", "sub": "低层解释器 · 先跑起来", "color": "blue" },
+          { "n": 2, "title": "Baseline JIT", "sub": "快速基线编译", "color": "green" },
+          { "n": 3, "title": "DFG JIT", "sub": "数据流图优化", "color": "yellow" },
+          { "n": 4, "title": "FTL JIT", "sub": "最快档 · 只给热点", "color": "orange" }
+        ],
+        "active": 0,
+        "note": "刚加载的代码待在解释器里，跑得多了才一层层升级"
+      },
+      "source": "JavaScriptCore 分层执行"
+    },
+    {
+      "id": "b024",
+      "chapter": 5,
+      "template": "bullets",
+      "kicker": "② 为什么要分层",
+      "say": "为什么要分层？解释执行启动快，但跑得慢；编译成机器码跑得快，可编译本身要花时间。分层让热代码才升级。",
+      "caption": "解释快启动，JIT 快执行；分层让热点才升级。",
+      "hold": 0.45,
+      "data": {
+        "title": "分层的理由",
+        "items": [
+          { "tag": "启动", "text": "冷代码直接解释执行，不花编译时间", "color": "blue" },
+          { "tag": "峰值", "text": "热点代码升级成优化后的机器码，跑得飞快", "color": "orange" },
+          { "tag": "安全网", "text": "假设被打破时还能去优化，退回低档重来", "color": "yellow" }
+        ],
+        "active": 0,
+        "note": "启动速度和执行速度，不再是只能二选一"
+      },
+      "source": "JIT 分层优化"
+    },
+    {
+      "id": "b025",
+      "chapter": 5,
+      "template": "flow",
+      "kicker": "③ 热点路径",
+      "say": "热点的升级路径是：解释器里计数，越过阈值就优化编译，生成机器码；假设被打破时再去优化。",
+      "caption": "热点路径：解释 → 计数 → 优化编译 → 机器码 → 去优化。",
+      "hold": 0.5,
+      "data": {
+        "active": 3,
+        "nodes": [
+          { "label": "解释执行", "sub": "LLInt", "color": "blue" },
+          { "label": "触发阈值", "sub": "执行计数到线", "color": "yellow" },
+          { "label": "优化编译", "sub": "后台生成机器码", "color": "orange" },
+          { "label": "机器码", "sub": "直接跑 CPU 指令", "color": "green" },
+          { "label": "去优化", "sub": "假设失效时退回", "color": "red" }
+        ],
+        "note": "「去优化」是安全网：代码一变形状，就退回低档重新观察"
+      },
+      "source": "JSC 分层编译与去优化"
+    },
+    {
+      "id": "b026",
+      "chapter": 5,
+      "template": "hero",
+      "kicker": "④ 结论",
+      "say": "所以在 Bun 里，真正决定执行速度的，是有多少代码被 JSC 升级到了最高档。",
+      "caption": "执行速度取决于：有多少代码升到了最高档。",
+      "hold": 0.55,
+      "data": {
+        "big": "热点",
+        "size": 190,
+        "color": "green",
+        "title": "只有反复执行的代码才会升到最高档",
+        "sub": "冷代码留在解释器，不浪费编译时间"
+      },
+      "source": "JIT 分层优化"
+    },
+    {
+      "id": "b027",
+      "chapter": 6,
+      "template": "bullets",
+      "kicker": "① 一体化工具链",
+      "say": "再回到「一体化」：一个 Bun 二进制，覆盖了平时开发要做的大部分事情。",
+      "caption": "一个 Bun 二进制覆盖了日常开发的大部分事情。",
+      "hold": 0.45,
+      "data": {
+        "title": "一体化工具链",
+        "items": [
+          { "tag": "运行", "text": "bun run：直接跑 .ts、.tsx，自动转译", "color": "orange" },
+          { "tag": "安装", "text": "bun install：依赖安装，写入 node_modules", "color": "blue" },
+          { "tag": "打包", "text": "Bun.build：生产构建与代码分割", "color": "green" },
+          { "tag": "测试", "text": "bun test：测试运行器，兼容常见断言", "color": "purple" }
+        ],
+        "note": "还有 bunx 直接跑 npm 包、--watch 热重载"
+      },
+      "source": "Bun 官方文档"
+    },
+    {
+      "id": "b028",
+      "chapter": 6,
+      "template": "table",
+      "kicker": "② 任务对照",
+      "say": "把常见任务对照一下，就能看出省掉了什么。",
+      "caption": "同一件事：Node 生态要拼多件工具，Bun 内置。",
+      "hold": 0.5,
+      "data": {
+        "cols": ["任务", "Node 生态", "Bun"],
+        "rows": [
+          ["运行 .ts", "tsc / ts-node / esbuild", "bun run"],
+          ["安装依赖", "npm / pnpm / yarn", "bun install"],
+          ["打包", "esbuild / webpack", "Bun.build"],
+          ["测试", "jest / vitest", "bun test"],
+          ["引擎", "V8", "JavaScriptCore"]
+        ],
+        "focusRow": 0,
+        "note": "工具链收敛成一个可执行文件：命令更短，配置更少"
+      },
+      "source": "Bun 与 Node 工具链对照"
+    },
+    {
+      "id": "b029",
+      "chapter": 6,
+      "template": "timeline",
+      "kicker": "③ 时间线",
+      "say": "这条路线的时间线：2022 年公开首个版本，2023 年发布 1.0，2024 年的 1.1 版开始正式支持 Windows。",
+      "caption": "时间线：2022 公开 → 2023 1.0 → 2024 1.1 支持 Windows。",
+      "hold": 0.45,
+      "data": {
+        "ticks": ["2022", "2023", "2024"],
+        "top": "里程碑",
+        "items": [
+          { "tick": 0, "side": "top", "badge": "β", "name": "Bun 公开", "color": "blue" },
+          { "tick": 1, "side": "top", "badge": "1.0", "name": "正式版发布", "color": "orange" },
+          { "tick": 2, "side": "top", "badge": "1.1", "name": "支持 Windows", "color": "green" }
+        ],
+        "note": "从「尝鲜」到「可日常用」，Windows 支持是关键一步"
+      },
+      "source": "Bun 发布记录"
+    },
+    {
+      "id": "b030",
+      "chapter": 6,
+      "template": "paper",
+      "kicker": "④ 1.0 发布",
+      "say": "2023 年 9 月的 1.0 发布，把它的定位说得非常直白：一个给 JavaScript 和 TypeScript 用的一体化运行时。",
+      "caption": "Bun 1.0：给 JS 与 TS 用的一体化运行时。",
+      "hold": 0.55,
+      "data": {
+        "tag": "发布 · 要点转述",
+        "title": "Bun 1.0 · 2023-09-08",
+        "quote": "把 **运行时、转译器、包管理、打包器、测试运行器** 打包进一个二进制——目标：更快，也更省事。",
+        "source": "Bun 1.0 发布博客（要点转述）",
+        "stamp": "1.0",
+        "stampColor": "orange",
+        "rotate": -1.6
+      },
+      "source": "Bun 1.0 发布博客（2023-09-08）"
+    },
+    {
+      "id": "b031",
+      "chapter": 7,
+      "template": "versus",
+      "kicker": "① 两条链路",
+      "say": "最后把两条运行链路并排看：Node 世界要自己拼工具，Bun 世界一条命令到底。",
+      "caption": "两条链路：Node 拼工具，Bun 一条命令到底。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "Node.js 链路",
+          "sub": "多件工具接力",
+          "color": "blue",
+          "ghost": "Node",
+          "items": ["tsc 检查、输出 JS", "node 运行 JS", "V8 解释与 JIT", "单测另配 jest / vitest"]
+        },
+        "right": {
+          "title": "Bun 链路",
+          "sub": "一个二进制",
+          "color": "orange",
+          "ghost": "Bun",
+          "items": ["bun run 读入 .ts", "内置转译器擦类型", "JSC 解释与 JIT", "bun test 直接跑单测"]
+        },
+        "foot": "两条链路的 JavaScript 语义一致，差别在中间的胶水"
+      },
+      "source": "Node 与 Bun 运行链路对比"
+    },
+    {
+      "id": "b032",
+      "chapter": 7,
+      "template": "bullets",
+      "kicker": "② 三句话",
+      "say": "把今天的要点收成三句话。",
+      "caption": "三句话带走：擦除、内置转译、JSC 执行。",
+      "hold": 0.45,
+      "data": {
+        "title": "三句话带走",
+        "items": [
+          { "tag": "①", "text": "TS 的类型只在编译期存在，运行时全部被擦掉", "color": "orange" },
+          { "tag": "②", "text": "Bun 把转译器内建，再用 JavaScriptCore 执行剩下的 JS", "color": "blue" },
+          { "tag": "③", "text": "Bun 不做类型检查：tsc 仍是类型安全的守门人", "color": "green" }
+        ],
+        "note": "「快」与「对」是两件事，分工给两个工具"
+      },
+      "source": "本期小结"
+    },
+    {
+      "id": "b033",
+      "chapter": 7,
+      "template": "hero",
+      "kicker": "③ 收尾",
+      "say": "TypeScript 负责擦掉类型，Bun 负责接住剩下的 JavaScript。这就是它们各自的原理和分工。",
+      "caption": "TS 擦掉类型，Bun 接住 JavaScript；tsc 守正确，Bun 抢时间。",
+      "hold": 0.6,
+      "data": {
+        "big": "擦 × 跑",
+        "size": 150,
+        "color": "orange",
+        "title": "TypeScript 擦掉类型，Bun 接住 JavaScript",
+        "sub": "tsc 管正确性，Bun 管启动与执行",
+        "chips": ["类型擦除", "内置转译", "JSC 执行"]
+      },
+      "source": "本期小结"
+    }
+  ]
+}

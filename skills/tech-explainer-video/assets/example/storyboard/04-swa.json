@@ -1,0 +1,146 @@
+[
+  {
+    "id": "b021", "chapter": 2, "template": "tokens", "hold": 0.5, "kicker": "Sliding Window",
+    "say": "滑动窗口的规则只有一条：每个 token 只看最近 w 个，通常 w 是 512。",
+    "caption": "每个 token 只看最近 w 个，通常 w = 512。",
+    "source": "Sliding Window 00:05:50–00:06:20",
+    "data": {
+      "count": 32,
+      "marks": [
+        { "from": 0, "to": 25, "color": "mute", "kind": "dim" },
+        { "from": 26, "to": 31, "color": "green", "label": "最近 w = 512 个 token" }
+      ],
+      "labels": [{ "at": 0, "text": "最早" }, { "at": 31, "text": "当前 token" }],
+      "legend": [
+        { "color": "green", "label": "窗口内：参与注意力" },
+        { "color": "mute", "label": "窗口外：直接丢弃" }
+      ],
+      "note": "每个 SWA 层只保留最近 512 个 token 的 KV —— 这几层的 KV 恒定"
+    }
+  },
+  {
+    "id": "b022", "chapter": 2, "template": "layers", "hold": 0.55, "kicker": "2026 年的采用者",
+    "say": "2026 年的采用者：Gemma 4 五比一，Step 3.5 Flash 三比一，Inkling 五比一，Beam 五十二层只留九层全局。",
+    "caption": "Gemma 4 五比一，Step 3.5 三比一，Beam 52 层只留 9 层全局。",
+    "source": "Sliding Window 00:06:24–00:06:45",
+    "data": {
+      "legend": [
+        { "key": "swa", "color": "green", "label": "SWA" },
+        { "key": "full", "color": "blue", "label": "Full / global" }
+      ],
+      "rows": [
+        { "name": "Gemma 4", "badge": "G4", "repeat": 5, "seq": ["swa", "swa", "swa", "swa", "swa", "full"], "note": "5 : 1", "noteColor": "green" },
+        { "name": "Step 3.5 Flash", "badge": "S", "repeat": 3, "seq": ["swa", "swa", "swa", "full"], "note": "3 : 1", "noteColor": "green" },
+        { "name": "Inkling", "badge": "IN", "repeat": 5, "seq": ["swa", "swa", "swa", "swa", "swa", "full"], "note": "5 : 1", "noteColor": "green" },
+        { "name": "Beam · 52 层", "badge": "BM", "blocks": [{ "key": "swa", "n": 43 }, { "key": "full", "n": 9 }], "note": "43 + 9", "noteColor": "green" },
+        { "name": "Ergo", "badge": "ER", "repeat": 3, "seq": ["swa", "swa", "swa", "full"], "note": "3 : 1", "noteColor": "green" }
+      ],
+      "note": "SWA 是 2026 年最常见的便宜层：连国内 Step 3.5 Flash 也用它"
+    }
+  },
+  {
+    "id": "b023", "chapter": 2, "template": "layers", "hold": 0.55, "kicker": "位置编码",
+    "say": "Beam 和 Ergo 更彻底：只有滑动窗口层用 RoPE，全局层不用位置编码，只按内容找。",
+    "caption": "只有 SWA 层用 RoPE；global 层 NoPE，只按内容找。",
+    "source": "Sliding Window 00:06:48–00:07:22",
+    "data": {
+      "legend": [
+        { "key": "swa", "color": "green", "label": "SWA 层 · 用 RoPE" },
+        { "key": "nope", "color": "orange", "label": "global 层 · NoPE" }
+      ],
+      "rows": [
+        { "name": "SWA 层", "badge": "SWA", "blocks": [{ "key": "swa", "n": 43 }], "note": "RoPE：管顺序", "noteColor": "green" },
+        { "name": "global 层", "badge": "GL", "blocks": [{ "key": "nope", "n": 9 }], "note": "NoPE：只按内容找", "noteColor": "orange" }
+      ],
+      "note": "Kimi K3 的 MLA 也不用 RoPE；Inkling 改用可学习的相对位置 embedding；Beam 还给 global 层加了随位置变大的 query 缩放"
+    }
+  },
+  {
+    "id": "b024", "chapter": 2, "template": "paper", "hold": 0.6, "kicker": "ablation ① GLM-5",
+    "say": "代价也很快出现。GLM-5 在 9B 模型上把 Full 换成简单交错的滑动窗口，128K 的 RULER 从 78.25 直接掉到 6.51。",
+    "caption": "GLM-5：换成朴素交错 SWA，RULER 从 78.25 掉到 6.51。",
+    "source": "Sliding Window 00:07:35–00:07:50",
+    "data": {
+      "tag": "技术报告 · GLM-5 ablation",
+      "title": "9B 模型 · 128K RULER · 朴素交错 SWA",
+      "quote": "把 Full Attention 换成简单交错的 Sliding Window：**78.25 → 6.51**；就算仔细搜索保留哪些 Full 层，也只回到 **53.95**。",
+      "source": "GLM-5 技术报告 · 9B 模型 · 128K RULER",
+      "stamp": "6.51 ↓", "stampColor": "red"
+    }
+  },
+  {
+    "id": "b025", "chapter": 2, "template": "stats", "hold": 0.55, "kicker": "ablation ① 结果",
+    "say": "就算仔细搜索保留哪些 Full 层，也只回到 53.95。于是智谱转身去做了稀疏注意力。",
+    "caption": "搜索保留 Full 层也只回到 53.95，智谱转投 Sparse。",
+    "source": "Sliding Window 00:07:50–00:08:05",
+    "data": {
+      "kind": "bars", "max": 80,
+      "items": [
+        { "label": "Full attention", "value": "78.25", "color": "blue" },
+        { "label": "朴素交错 SWA", "value": "6.51", "color": "red" },
+        { "label": "搜索保留 Full 层", "value": "53.95", "color": "green" }
+      ],
+      "note": "9B 模型 · 128K RULER：朴素交错直接崩，保留 Full 也只回来一半"
+    }
+  },
+  {
+    "id": "b026", "chapter": 2, "template": "bullets", "hold": 0.55, "kicker": "ablation ② Step 3.5",
+    "say": "Step 3.5 Flash 的选择是修它：滑动窗口层的 query head 从 64 加到 96，每个头再加一个 gate，多花约 1% 计算。",
+    "caption": "Step 3.5：query head 64→96 + head gate，多花约 1% 计算。",
+    "source": "Sliding Window 00:08:00–00:08:20",
+    "data": {
+      "title": "Step 3.5 的补救：多花 1% 计算",
+      "items": [
+        { "tag": "加头", "text": "SWA 层的 query head 从 64 加到 96", "color": "green" },
+        { "tag": "加门", "text": "每个 head 的输出加一个 gate", "color": "green" },
+        { "tag": "成本", "text": "大约多花 1% 的计算量", "color": "orange" }
+      ],
+      "note": "朴素的 3:1 交错原本还不如全 Full 的 baseline，补回大部分差距"
+    }
+  },
+  {
+    "id": "b027", "chapter": 2, "template": "bullets", "hold": 0.5, "kicker": "工程理由",
+    "say": "被问到为什么不选 Linear，Step 3.5 的理由很工程：状态原地更新，投机解码的草稿树没法验证。",
+    "caption": "不选 Linear：状态原地更新，投机解码的草稿树没法验证。",
+    "source": "Sliding Window 00:08:20–00:08:50",
+    "data": {
+      "title": "Step 3.5 为什么不选 Linear？",
+      "items": [
+        { "tag": "原因", "text": "Linear 的状态原地更新，没法回退", "color": "purple" },
+        { "tag": "后果", "text": "投机解码的 draft tree 不好验证", "color": "red" }
+      ],
+      "note": "不是效果不好，是工程上不好验证"
+    }
+  },
+  {
+    "id": "b028", "chapter": 2, "template": "bullets", "hold": 0.6, "kicker": "另一个好处",
+    "say": "滑动窗口还有一个隐藏好处：对 TPU 极其友好。固定窗口、连续定形的 KV，没有 gather，也没有随机读。",
+    "caption": "隐藏好处：TPU 友好——固定窗口、无 gather、连续 KV。",
+    "source": "Sliding Window 00:09:00–00:09:50",
+    "data": {
+      "title": "SWA 的隐藏好处：TPU 友好",
+      "items": [
+        { "text": "固定窗口、连续定形的 KV", "color": "green" },
+        { "text": "没有 gather，没有随机读", "color": "green" },
+        { "text": "利于 XLA、DMA、double buffering、MXU", "color": "green" },
+        { "text": "反观 Sparse 的随机读、Linear 的递推 kernel：GPU 顺手，TPU 难受", "color": "mute" }
+      ],
+      "note": "Gemma 4 在 TPU 上训练，继续沿用 5:1"
+    }
+  },
+  {
+    "id": "b029", "chapter": 2, "template": "bullets", "hold": 0.6, "kicker": "SWA 的缺点",
+    "say": "当然它不免费：窗口外的信息进不到中间层；而且只省了 SWA 层，全局层的 KV 照样线性增长。",
+    "caption": "代价：窗口外信息进不来；global 层的 KV 照样线性增长。",
+    "source": "Sliding Window 00:10:00–00:10:13",
+    "data": {
+      "title": "SWA 的缺点",
+      "items": [
+        { "text": "中间层看不到远处：窗口外的信息永远进不来", "color": "red" },
+        { "text": "只省 SWA 层：Beam 的 36 KB 里，大头仍是 9 层 global", "color": "orange" },
+        { "text": "global 层的 KV 仍随长度线性增长", "color": "red" }
+      ],
+      "note": "SWA 省掉了大部分层，但没有消除全局层的线性增长"
+    }
+  }
+]

@@ -20,7 +20,7 @@ import { join, resolve } from 'node:path'
 
 import sharp from 'sharp'
 
-import { FeuilleError, roundHalfEven, audio, platform } from '@feuille/core'
+import { FeuilleError, roundHalfEven, audio, platform, snapToGrid } from '@feuille/core'
 
 type Cfg = Record<string, any>
 
@@ -146,7 +146,7 @@ export async function main(argv: string[]): Promise<number> {
       const d = i < nTok - 1
         ? toks[i + 1]!['start'] - toks[i]!['start']
         : (adur - toks[i]!['start']) + tail
-      durs.push(Math.ceil(d * fps - 1e-9) / fps)
+      durs.push(snapToGrid(d, fps))
     }
     durs.push(Number(timing['done'] ?? 0.5))
     const nFrames = durs.reduce((acc, d) => acc + roundHalfEven(d * fps), 0)

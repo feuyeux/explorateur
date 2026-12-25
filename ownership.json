@@ -24,13 +24,19 @@
   "core.persona": "人设契约校验器：validate_persona / validate_roster（personas/schema.md 的机器判定，纯函数）。character-rig（说明书）与 lesson-scene（doctor 班底体检）共用；CLI 叶子 `feuille persona validate` 直调",
   "core.themes": "教学视频垂域主题自动匹配器（原 skills/match_theme.py 升包，karaoke-video 与 one-page-poster 两个 skill 共用 → library 层）。CLI 叶子 `feuille theme match` 直调",
   "core.grid": "帧网格吸附（时长向上吸附到整帧 / 帧数换算）。karaoke-video 与 music-annotate-video 共用——时间轴是累计的，每段各自向上取整才不会滚雪球",
-  "core.dsp": "自写 FFT（radix-2 + Bluestein 任意 N）与 WAV 读取的唯一实现。bgm-bed（频段分布）与 music-annotate-video（探针 / 对齐）共用",
-  "core.feed": "RSS/Atom 容错解析与文本清洗（parseFeed / htmlToText / decodeEntities / normalizeQuotes / itemId），零 XML 依赖。ai-daily 与 objective-news 共用"
+  "core.dsp": "自写 FFT（radix-2 + Bluestein 任意 N）与 WAV 读写（readWav / wavHeader / writeWav）的唯一实现。bgm-bed / music-annotate-video / tech-explainer-video 共用",
+  "core.feed": "RSS/Atom 容错解析、并行抓源引擎（fetchSources / fetchWithTimeout / fetchOneWithRetry）与文本清洗，零 XML 依赖。ai-daily 与 objective-news 共用",
+  "core.html": "HTML 转义（escapeHtml）、链接抽取（extractLinks）、东八区日期 / ISO 周号与跨平台 isMainModule 守卫。ai-daily / objective-news / grammar-atlas 共用",
+  "core.llm": "OpenAI 兼容网关调用（chat / chatWithRetry）、.env 凭据加载与 JSON 数组/对象抽取。ai-daily 与 objective-news 共用",
+  "core.grounding": "摘要退化/信源视角判定（degenerate / metaPerspective / usableMaterial）与 12 语种精确量级/月份数字对账（numericTokens / grounded）。ai-daily 与 objective-news 共用",
+  "core.cluster": "跨源去重聚簇（clusterStories / sameStory）与二元组相似度（textSimilarity / jaccard / dice）。ai-daily 与 objective-news 共用",
+  "core.preview": "HTML 版面 headless 测高、视口亏空补偿、可选切片截图与产物清理。ai-daily 与 objective-news 共用",
+  "core.facts": "跨产线 facts.json 数字溯源统一抽取（平铺对象 / music-facts/v1 numbers[] / tech-explainer 数组）。publish-copy / music-annotate-video / tech-explainer-video / league-weekly-report 共用",
+  "core.section_patch": "按 `### NN · 语种` 边界整节替换发布文案（幂等，不用行号）。publish-copy / multilingual-video-publishing / lesson-scene 共用"
  },
  "skills": {
   "vocab-infographic": {},
-  "fruit-vocab-series": {},
-  "phrase-series": {},
+  "multilingual-series": {},
   "grammar-atlas": {
    "core.grammar": "语法图谱：语种、词对与读音校验，生成离线交互 HTML"
   },
@@ -44,8 +50,9 @@
    "storyteller": "多幕评书成片产线编排（render_act_frames / assemble_storyteller），消费 library 的唯一实现，不自带第二份"
   },
   "video-generation": {},
+  "tech-explainer-video": {},
   "bgm-bed": {
-   "bgm": "BGM 床生成（gen_bgm：Lyria realtime 客户端 + 实测判据），CLI 叶子 `feuille bgm gen` 直调"
+   "bgm": "BGM 床生成（gen_bgm：Lyria realtime + local_synth 本地离线纯正弦床 + 实测判据），CLI 叶子 `feuille bgm gen` 直调"
   },
   "multilingual-video-poetry": {
    "poetry": "实拍母版线诊断（audio_profile / color_contrast：拍速反查 / 频段分布 / 对花对比度），CLI 叶子 `feuille poetry audio-profile / color-contrast` 直调"
@@ -61,8 +68,7 @@
    "core.parse_scene": "教学场景解析器：lessons/<id>/scene.md → scene.json",
    "core.scene_schema": "场景数据前置校验层（parse 与 render 之间）",
    "core.scene_draft": "教学创意 → scene.md 草稿生成",
-   "core.scene_audio": "场景课 TTS 语音线（④成片第一段）：scene.json × §0.4 roles 班底声线 → timeline.json + 逐行 mp3",
-   "core.section_patch": "按 `### NN · 语种` 边界整节替换发布文案（幂等，不用行号）"
+   "core.scene_audio": "场景课 TTS 语音线（④成片第一段）：scene.json × §0.4 roles 班底声线 → timeline.json + 逐行 mp3"
   },
   "character-rig": {},
   "music-annotate-video": {
@@ -83,7 +89,7 @@
   "core.num": "数值口径底座：pyFloat / roundHalfEven / clamp——Python 口径的镜像，全仓数值 parity 的唯一事实源",
   "core.argv": "CLI 旗标取值：--k v 与 --k=v 同收",
   "core.imaging": "成像底座：sharp 解码/编码 + @napi-rs/canvas 绘制（draw / matte / pildraw——Pillow 语义镜像），业务模块共用的唯一成像实现",
-  "dsh-plugin": "dsh 原生智能体插件（@feuille/dsh-plugin）：17 工具面 + approval 红线门控 + systemPrompt 纪律节，工具进程内直调各包（capture / discipline / tools）"
+  "dsh-plugin": "dsh 原生智能体插件（@feuille/dsh-plugin）：21 工具面 + approval 红线门控 + systemPrompt 纪律节，工具进程内直调各包（capture / discipline / tools）"
  },
  "unclaimed": {}
 }

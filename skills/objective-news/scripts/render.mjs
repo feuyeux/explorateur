@@ -3,17 +3,13 @@
 // 版面语言：目标语 + 中文对照。语种属性（字体栈 / 书写方向 / 国旗 / 中文语种名）
 // 一律现取 languages/ 注册表（core.data 的唯一事实源），本文件不抄第二份。
 // RTL 语种（ar/he）整版 dir="rtl"；字一律走字体栈渲染（不拿成像库画字）。
-import { data } from '../../../packages/core/src/index.ts'
+import { data, html as coreHtml } from '../../../packages/core/src/index.ts'
 import { STANCE_LABEL } from './sources.mjs'
 import { displaySummaries } from './objectivity.mjs'
 
-export function esc(s) {
-  return String(s ?? '')
-    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;').replaceAll("'", '&#39;')
-}
+export const esc = coreHtml.escapeHtml
 
-/** 版面工具函数：按字符截断（中文 60 / 其他 160 上限由调用方与门禁共同约束）。 */
+/** 版面工具函数：按字符截断（中文 80 / 其他 200 上限由调用方与门禁共同约束）。 */
 export function clip(text, n) {
   const s = String(text ?? '')
   return s.length > n ? s.slice(0, n) + '…' : s
@@ -31,11 +27,7 @@ export function fmtTime(iso) {
   return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
 }
 
-export function dateLabel(now) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(now))
-  const get = (t) => parts.find((p) => p.type === t)?.value ?? ''
-  return `${get('year')}-${get('month')}-${get('day')}`
-}
+export const dateLabel = coreHtml.formatDateCN
 
 function manifestOf(locale) {
   const m = data.languageManifests()[locale]
@@ -80,14 +72,15 @@ body{margin:0;background:#f4f1ea;color:#1c1b19;line-height:1.55}
 .headline{font-size:13px;opacity:.75;margin:6px 0 0}
 `
 
-function pageShell({ lang, dir, title, body }) {
+function pageShell({ lang, dir, title, body, fontCss = '' }) {
+  const fontRule = fontCss ? `\nbody{font-family:${fontCss}}` : ''
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="${dir === 'rtl' ? 'rtl' : 'ltr'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<style>${CSS}</style>
+<style>${CSS}${fontRule}</style>
 </head>
 <body><div class="wrap">
 ${body}
@@ -156,7 +149,7 @@ ${srcRows}
 <p>摘要为目标语中性陈述 + 中文对照（摘要对不上原文数字时退为中文标题直译，保证每条都有中文对照）；标题为原文标题未改动。来源立场标签：公共＝公营广播，国营＝国家所有/国家通讯社，流亡媒体＝注册地不在覆盖国，聚合源＝Google News 本地化 RSS（条目链接为 Google 跳转地址）。</p>
 <p>本期收录 ${ed.counts.items} 条 · 信源可达 ${ed.counts.sourcesOk}/${ed.counts.sourcesTotal} 家 · 生成于 ${esc(fmtDate(ledger.nowMs, { dateStyle: 'medium', timeStyle: 'short' }))}（UTC+8）</p>
 </footer>`
-  return pageShell({ lang: ed.langId, dir, title: `${m.label ?? ed.locale} · 客观新闻 ${ledger.date}`, body })
+  return pageShell({ lang: ed.langId, dir, title: `${m.label ?? ed.locale} · 客观新闻 ${ledger.date}`, body, fontCss: m.fontCss ?? '' })
 }
 
 /** 总览（index.html）：12 语导航。 */

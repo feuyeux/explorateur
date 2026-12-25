@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { argv as coreArgv, html as coreHtml } from '../../../packages/core/src/index.ts'
 import { SOURCES, SECTIONS, SOURCE_BY_ID, sectionById } from './sources.mjs'
 import { fetchAll } from './fetch.mjs'
 import { classify, clusterItems, groupBySection, scoreCluster } from './classify.mjs'
@@ -47,8 +48,7 @@ export const FLAGS = {
 
 /** 取旗标值：读 `--name value` 形式。 */
 function arg(name, dflt) {
-  const i = process.argv.indexOf(FLAGS[name] ?? '--' + name)
-  return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt
+  return coreArgv.argValue(process.argv, FLAGS[name] ?? '--' + name) ?? dflt
 }
 /** 布尔旗标：出现即真。 */
 const has = (name) => process.argv.includes(FLAGS[name] ?? '--' + name)
@@ -137,10 +137,6 @@ async function main() {
   // （实测 2026-12-01：OpenAI 同一篇被 News 与 Blog 两家收录，同一 URL 两条主条目），
   // 门禁的「条目不跨页重复」当场变红。
   const grouped0 = groupBySection(clustered)
-  // 改写配额**按栏目分配**：每个栏目各取前 N 条，而不是全局截前 N 条。
-  // 全局截断等于按抓取顺序截——顺序是信源注册表的顺序，不是重要性顺序，
-  // 结果是「基建」这类靠后的栏目可能一条都没被改写。
-  //
   // **默认 99 = 尽量全改写**（实测 2026-12-01：过滤后约 80 条、7 批，
   // 用 fuyao-coding 每批约 4s，整轮不到一分钟）。
   // 为什么必须全改写：**中文源的 description 是整篇正文**——
@@ -237,7 +233,7 @@ async function main() {
   }
 
   const issueNo = ISSUE || Number(arg('issue', '0'))
-    || (EDITION === 'weekly' ? isoWeek(now) : issueFromDate(now))
+    || (EDITION === 'weekly' ? isoWeekNo(now) : issueFromDate(now))
   const report = {
     edition: EDITION,
     issueNo,
@@ -316,22 +312,13 @@ function issueFromDate(now) {
   return Math.floor((d - start) / 86400_000)
 }
 
-/**
- * ISO 周号（周一起算，第 1 周是含 1 月 4 日的那一周）。
- *
- * 周报的期号不能沿用日报的「年内第几天」——12 月 5 日出周报会印成「第 339 期」，
- * 那是天数不是期数。用周号，「第 49 期」与「本周是年内第 49 周」对得上。
- */
-function isoWeek(now) {
-  const d = new Date(now)
-  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  const day = t.getDay() || 7
-  t.setDate(t.getDate() + 4 - day)
-  const yearStart = new Date(t.getFullYear(), 0, 1)
-  return Math.ceil(((t - yearStart) / 86400_000 + 1) / 7)
+function isoWeekNo(now) {
+  return Number(coreHtml.isoWeek(new Date(now)).split('-W')[1])
 }
 
-main().catch((e) => {
-  console.error('[ai-daily] 失败：', e?.stack ?? e)
-  process.exit(1)
-})
+if (coreHtml.isMainModule(import.meta.url)) {
+  main().catch((e) => {
+    console.error('[ai-daily] 失败：', e?.stack ?? e)
+    process.exit(1)
+  })
+}

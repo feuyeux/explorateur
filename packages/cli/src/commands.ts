@@ -135,7 +135,7 @@ export const COMMANDS: Record<string, CommandLeaf> = {
     load: () => import('./leaves/storyteller-assemble.js'),
     desc: '评书成片组装：幕帧 → 叠化转场 → 醒木混音（单画幅 mp4）',
   },
-  // ---- music-annotate-video 归流（@feuille/music；FFT/WAV 读 @feuille/bgm，
+  // ---- music-annotate-video 归流（@feuille/music；FFT/WAV 读 @feuille/core core.dsp，
   // 帧网格 @feuille/core；不引入 librosa/pyin/DTW）----
   'music/probe': {
     load: () => import('./leaves/music-probe.js'),

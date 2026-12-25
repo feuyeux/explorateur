@@ -249,6 +249,14 @@ describe('assemble：标记注入', () => {
       writeFileSync(src, '<html><body data-theme="old"><p>hi</p></body></html>', 'utf-8')
       expect(poster.assemble.main([src, out2, '--theme', 'autumn'])).toBe(0)
       expect(readFileSync(out2, 'utf-8')).not.toContain('data-theme="autumn"')
+
+      // --theme 自动兜底加载仓库根 skills/{theme-tokens,typography-base}.css（无需 cwd 在 skills/）
+      const out3 = join(d, 'index3.html')
+      writeFileSync(src, '<html><head><style>/*__FONTS__*/</style></head><body><p>hi</p></body></html>', 'utf-8')
+      expect(poster.assemble.main([src, out3, '--theme', 'autumn'])).toBe(0)
+      const got3 = readFileSync(out3, 'utf-8')
+      expect(got3).toContain('/* Extracted Theme Tokens */')
+      expect(got3).toContain('/* Extracted Typography & Component Base */')
     } finally {
       rmSync(d, { recursive: true, force: true })
     }
@@ -490,6 +498,19 @@ describe('audit_charset 垫片规则绑定门（A-03 机器形态）', () => {
       '.kCC28 { background: none; }',
     )
     expect(got).toEqual([])
+  })
+
+  it('凿洞：十六进制大小写不一致（CSS .kcc28 vs class kCC28）→ 必须报大小写失配', () => {
+    const got = run('<span class="ksyl kCC28">차</span>', '.kcc28 { background: none; }')
+    expect(got.some((m) => m.includes('CSS class case mismatch'))).toBe(true)
+  })
+
+  it('凿洞：裸 class="ksyl" 既无 .kXXXX 又无 .cv → 必须报错；.ksyl.cv 放行', () => {
+    const bad = run('<span class="ksyl">차</span>')
+    expect(bad).toHaveLength(1)
+    expect(bad[0]).toContain('without a valid .kXXXX')
+    const ok = run('<span class="ksyl cv">차</span>')
+    expect(ok).toEqual([])
   })
 })
 

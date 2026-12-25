@@ -1,0 +1,691 @@
+{
+  "meta": {
+    "slug": "ide-cli-ade",
+    "title": "从 IDE 到 CLI 再到 ADE",
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "tts": { "voice": "zh-CN-YunxiNeural", "rate": "+8%", "pitch": "+0Hz" }
+  },
+  "chapters": [
+    { "id": "prehistory", "label": "IDE 前史" },
+    { "id": "ide", "label": "IDE 定义" },
+    { "id": "cli", "label": "终端复兴" },
+    { "id": "copilot", "label": "AI 补全" },
+    { "id": "agent", "label": "终端 Agent" },
+    { "id": "protocol", "label": "协议标准" },
+    { "id": "ade", "label": "ADE 登场" },
+    { "id": "compare", "label": "三代对照" }
+  ],
+  "beats": [
+    {
+      "id": "a001",
+      "chapter": null,
+      "template": "hero",
+      "kicker": "开场",
+      "say": "从 IDE 到 CLI，再到 ADE——开发环境换过三次挡。今天把这条线从头讲一遍。",
+      "caption": "IDE → CLI → ADE：开发环境的三次换挡。",
+      "hold": 0.55,
+      "data": {
+        "emoji": "🧭",
+        "big": "IDE → ADE",
+        "size": 120,
+        "color": "blue",
+        "title": "开发环境的三次换挡",
+        "sub": "从集成开发环境，到命令行，再到 Agent 开发环境",
+        "chips": ["IDE", "CLI", "ADE"]
+      },
+      "source": "本期主题"
+    },
+    {
+      "id": "a002",
+      "chapter": null,
+      "template": "steps",
+      "kicker": "三个时代",
+      "say": "先给三代各画一张像：IDE 是图形界面里的集成，CLI 是终端里的文本流，ADE 则是 Agent 主导的开发环境。",
+      "caption": "三代画像：IDE 集成 · CLI 组合 · ADE 委托。",
+      "hold": 0.45,
+      "data": {
+        "steps": [
+          { "n": 1, "title": "IDE", "sub": "图形界面 · 工具集成", "color": "blue" },
+          { "n": 2, "title": "CLI", "sub": "终端 · 文本流组合", "color": "green" },
+          { "n": 3, "title": "ADE", "sub": "Agent 主导 · 任务驱动", "color": "purple" }
+        ],
+        "note": "不是替代关系，是叠加关系：上一代的习惯都留了下来"
+      },
+      "source": "三代开发环境"
+    },
+    {
+      "id": "a003",
+      "chapter": null,
+      "template": "bullets",
+      "kicker": "一条主线",
+      "say": "三代之间真正的差别只有一个：工具越来越多之后，到底是谁在操作它们？",
+      "caption": "差别不在工具，而在「谁在操作」。",
+      "hold": 0.45,
+      "data": {
+        "title": "工具没变少，变的是谁在操作",
+        "items": [
+          { "tag": "IDE", "text": "人点鼠标，工具围绕窗口服务", "color": "blue" },
+          { "tag": "CLI", "text": "人敲命令，工具靠管道组合", "color": "green" },
+          { "tag": "ADE", "text": "人只给目标和验收，Agent 来动手", "color": "purple" }
+        ],
+        "active": 2,
+        "note": "从「人操作工具」到「人指挥 Agent」"
+      },
+      "source": "三代开发环境对比"
+    },
+    {
+      "id": "a004",
+      "chapter": 0,
+      "template": "bullets",
+      "kicker": "① 图形界面之前",
+      "say": "在图形界面普及之前，写代码的全部家当就在终端里。1976 年诞生的 Emacs 和 vi，是那个时代的代表。",
+      "caption": "1976：Emacs 与 vi，编辑器就住在终端里。",
+      "hold": 0.45,
+      "data": {
+        "title": "图形界面之前",
+        "items": [
+          { "tag": "Emacs", "text": "可编程的文本编辑器，用 Lisp 扩展", "color": "blue" },
+          { "tag": "vi", "text": "模式化编辑，纯键盘操作", "color": "green" },
+          { "tag": "共同点", "text": "跑在终端里，靠文本和命令", "color": "yellow" }
+        ],
+        "note": "没有窗口，没有鼠标：一切都在字符界面里完成"
+      },
+      "source": "Emacs 与 vi 的历史（1976）"
+    },
+    {
+      "id": "a005",
+      "chapter": 0,
+      "template": "timeline",
+      "kicker": "② 三次奠基",
+      "say": "接下来是三次奠基：1983 年的 Turbo Pascal，1997 年的 Visual Studio，2001 年的 IntelliJ IDEA。",
+      "caption": "里程碑：1976 编辑器 → 1983 → 1997 → 2001。",
+      "hold": 0.45,
+      "data": {
+        "ticks": ["1976", "1983", "1997", "2001"],
+        "top": "里程碑",
+        "items": [
+          { "tick": 0, "side": "top", "badge": "1976", "name": "Emacs · vi", "color": "blue" },
+          { "tick": 1, "side": "bottom", "badge": "1983", "name": "Turbo Pascal", "color": "green" },
+          { "tick": 2, "side": "top", "badge": "1997", "name": "Visual Studio", "color": "orange" },
+          { "tick": 3, "side": "bottom", "badge": "2001", "name": "IntelliJ IDEA", "color": "purple" }
+        ],
+        "note": "从编辑器到集成开发环境：工具开始往一个窗口里收"
+      },
+      "source": "IDE 发展时间线"
+    },
+    {
+      "id": "a006",
+      "chapter": 0,
+      "template": "stats",
+      "kicker": "③ 三块基石",
+      "say": "这三个年份值得记住：1983 年的 Turbo Pascal 把编辑、编译、调试放进同一个界面；1997 年 Visual Studio 把这套做法带给了 Windows 开发者；2001 年 IntelliJ IDEA 把智能代码分析做成了核心。",
+      "caption": "1983 · 1997 · 2001：IDE 的三块基石。",
+      "hold": 0.45,
+      "data": {
+        "kind": "cards",
+        "items": [
+          { "value": "1983", "label": "Turbo Pascal", "sub": "编辑 编译 调试 同一界面", "color": "green" },
+          { "value": "1997", "label": "Visual Studio", "sub": "微软的 Windows IDE", "color": "orange" },
+          { "value": "2001", "label": "IntelliJ IDEA", "sub": "智能代码分析为核心", "color": "purple" }
+        ],
+        "note": "集成：把编辑、构建、调试、运行装进一个窗口"
+      },
+      "source": "Turbo Pascal · Visual Studio · IntelliJ IDEA"
+    },
+    {
+      "id": "a007",
+      "chapter": 0,
+      "template": "hero",
+      "kicker": "④ 集成",
+      "say": "IDE 的核心主张就一个词：集成。把所有工具装进同一个窗口，不用再切来切去。",
+      "caption": "IDE 的核心主张：把所有工具装进一个窗口。",
+      "hold": 0.55,
+      "data": {
+        "big": "集成",
+        "size": 150,
+        "color": "blue",
+        "title": "把所有工具装进同一个窗口",
+        "sub": "编辑 · 构建 · 调试 · 运行，不再切来切去"
+      },
+      "source": "IDE 的核心主张"
+    },
+    {
+      "id": "a008",
+      "chapter": 1,
+      "template": "bullets",
+      "kicker": "① 集成四件事",
+      "say": "一个完整的 IDE 集成四件事：编辑器、构建、调试，还有语言服务。",
+      "caption": "IDE 集成四件事：编辑、构建、调试、语言服务。",
+      "hold": 0.45,
+      "data": {
+        "title": "IDE 集成的四件事",
+        "items": [
+          { "tag": "编辑器", "text": "语法高亮、跳转定义、查找引用", "color": "blue" },
+          { "tag": "构建", "text": "编译、打包、依赖管理一条龙", "color": "green" },
+          { "tag": "调试", "text": "断点、单步、查看变量", "color": "orange" },
+          { "tag": "语言服务", "text": "补全、诊断、重构", "color": "purple" }
+        ],
+        "note": "四件事共享同一份项目索引，这是 IDE 最大的底牌"
+      },
+      "source": "IDE 的组成"
+    },
+    {
+      "id": "a009",
+      "chapter": 1,
+      "template": "flow",
+      "kicker": "② 一条链路",
+      "say": "在 IDE 里，一次开发就是一条链路：写代码，语言服务实时解析，构建，调试，最后产出程序。",
+      "caption": "IDE 链路：代码 → 语言服务 → 构建 → 调试 → 产物。",
+      "hold": 0.5,
+      "data": {
+        "active": 1,
+        "nodes": [
+          { "label": "编写代码", "sub": "编辑器", "color": "blue" },
+          { "label": "语言服务", "sub": "补全 · 跳转", "color": "green" },
+          { "label": "构建", "sub": "编译 · 打包", "color": "yellow" },
+          { "label": "调试", "sub": "断点 · 变量", "color": "orange" },
+          { "label": "产物", "sub": "可执行程序", "color": "purple" }
+        ],
+        "note": "每一步都在同一个窗口里，共享同一份项目索引"
+      },
+      "source": "IDE 工作流"
+    },
+    {
+      "id": "a010",
+      "chapter": 1,
+      "template": "bullets",
+      "kicker": "③ 协议化",
+      "say": "2016 年，语言服务器协议 LSP 把这些能力拆了出来：语言服务和编辑器解耦，任何编辑器都能用上同一套语言服务。",
+      "caption": "2016 年 LSP：语言服务从 IDE 里拆出来，变成协议。",
+      "hold": 0.45,
+      "data": {
+        "title": "把 IDE 能力变成协议",
+        "items": [
+          { "tag": "LSP", "text": "2016 年提出，语言服务与编辑器解耦", "color": "green" },
+          { "tag": "DAP", "text": "调试适配协议，调试器也能插件化", "color": "orange" },
+          { "tag": "意义", "text": "同一套语言服务，能装进任何编辑器", "color": "blue" }
+        ],
+        "note": "IDE 的能力被拆开，流动到了编辑器之外"
+      },
+      "source": "Language Server Protocol（2016）"
+    },
+    {
+      "id": "a011",
+      "chapter": 1,
+      "template": "versus",
+      "kicker": "④ 擅长与短板",
+      "say": "那 IDE 擅长什么，又不擅长什么？擅长图形界面里的细活，不擅长远程和批处理。",
+      "caption": "IDE 擅长图形化的细活，不擅长远程与组合。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "IDE 擅长",
+          "sub": "桌面 · 图形界面",
+          "color": "blue",
+          "ghost": "IDE",
+          "items": ["大型重构与全局索引", "断点调试一目了然", "图形化配置与可视化"]
+        },
+        "right": {
+          "title": "IDE 不擅长",
+          "sub": "服务器 · 批处理",
+          "color": "yellow",
+          "ghost": "CLI",
+          "items": ["远程服务器上写代码", "批量脚本与重复任务", "把命令接成管道"]
+        },
+        "foot": "图形界面赢得了桌面，终端却从没离开服务器"
+      },
+      "source": "IDE 与终端的分工"
+    },
+    {
+      "id": "a012",
+      "chapter": 2,
+      "template": "bullets",
+      "kicker": "① Unix 哲学",
+      "say": "说回终端。Unix 哲学三条：每个小工具只做一件事，用文本流当通用接口，用管道把它们接起来。",
+      "caption": "Unix 哲学：小工具 + 文本流 + 管道。",
+      "hold": 0.45,
+      "data": {
+        "title": "Unix 哲学的三条",
+        "items": [
+          { "tag": "小工具", "text": "每个程序只做一件事，并做好", "color": "green" },
+          { "tag": "文本流", "text": "纯文本是通用的输入输出接口", "color": "blue" },
+          { "tag": "管道", "text": "用竖线把工具接成流水线", "color": "yellow" }
+        ],
+        "note": "这套 1970 年代的设计，今天仍是自动化的地基"
+      },
+      "source": "Unix 哲学"
+    },
+    {
+      "id": "a013",
+      "chapter": 2,
+      "template": "flow",
+      "kicker": "② 一条流水线",
+      "say": "看一条最常见的流水线：cat 读文件，grep 筛选，sort 排序，uniq 去重，最后 wc 计数。",
+      "caption": "cat → grep → sort → uniq → wc：五个工具一条流水线。",
+      "hold": 0.5,
+      "data": {
+        "active": 2,
+        "nodes": [
+          { "label": "cat", "sub": "读取文件", "color": "blue" },
+          { "label": "grep", "sub": "筛选匹配行", "color": "green" },
+          { "label": "sort", "sub": "排序", "color": "yellow" },
+          { "label": "uniq", "sub": "去重", "color": "orange" },
+          { "label": "wc", "sub": "计数", "color": "purple" }
+        ],
+        "note": "五条命令拼成一条流水线，不需要任何图形界面"
+      },
+      "source": "Unix 管道示例"
+    },
+    {
+      "id": "a014",
+      "chapter": 2,
+      "template": "bullets",
+      "kicker": "③ 回到终端",
+      "say": "为什么开发者又回到终端？四个理由：远程、可脚本化、能组合、够快。",
+      "caption": "回到终端的四个理由：远程、脚本化、组合、快。",
+      "hold": 0.45,
+      "data": {
+        "title": "为什么回到终端",
+        "items": [
+          { "tag": "远程", "text": "SSH 连上服务器，终端就是全部", "color": "blue" },
+          { "tag": "可脚本化", "text": "命令写进脚本，重复执行", "color": "green" },
+          { "tag": "能组合", "text": "管道、子命令、环境变量自由拼接", "color": "yellow" },
+          { "tag": "够快", "text": "双手不离键盘，不用切窗口", "color": "orange" }
+        ],
+        "note": "服务器上只有终端，这是最硬的理由"
+      },
+      "source": "终端复兴的原因"
+    },
+    {
+      "id": "a015",
+      "chapter": 2,
+      "template": "hero",
+      "kicker": "④ TUI",
+      "say": "而且终端里也有图形界面：lazygit、k9s、htop 这类文本界面工具，用键盘就能交互。",
+      "caption": "TUI 回来了：lazygit、k9s、htop 在终端里交互。",
+      "hold": 0.55,
+      "data": {
+        "big": "TUI",
+        "size": 190,
+        "color": "green",
+        "title": "终端里的图形界面回来了",
+        "sub": "lazygit · k9s · htop：文本界面也能交互",
+        "chips": ["lazygit", "k9s", "htop"]
+      },
+      "source": "终端 UI（TUI）工具"
+    },
+    {
+      "id": "a016",
+      "chapter": 3,
+      "template": "timeline",
+      "kicker": "① 时间线",
+      "say": "AI 进入编程的节奏很快：2021 年 Copilot 预览，2022 年 ChatGPT 发布，2023 年编辑器里开始出现对话式编程。",
+      "caption": "2021 Copilot 预览 → 2022 ChatGPT → 2023 对话式编程。",
+      "hold": 0.45,
+      "data": {
+        "ticks": ["2021", "2022", "2023"],
+        "top": "节点",
+        "items": [
+          { "tick": 0, "side": "top", "badge": "2021", "name": "Copilot 预览", "color": "blue" },
+          { "tick": 1, "side": "bottom", "badge": "2022", "name": "ChatGPT 发布", "color": "green" },
+          { "tick": 2, "side": "top", "badge": "2023", "name": "对话式编程", "color": "orange" }
+        ],
+        "note": "AI 从补全一行，走到解释和改写整个函数"
+      },
+      "source": "AI 编程工具关键节点"
+    },
+    {
+      "id": "a017",
+      "chapter": 3,
+      "template": "bullets",
+      "kicker": "② 补全时代",
+      "say": "在补全时代，人和 AI 的分工很清楚：人写目标、审代码；AI 补全下一行、生成片段、解释代码。",
+      "caption": "补全时代：人主导方向，AI 加快输入。",
+      "hold": 0.45,
+      "data": {
+        "title": "补全时代的分工",
+        "items": [
+          { "tag": "人", "text": "写目标、选方案、审代码", "color": "blue" },
+          { "tag": "AI", "text": "补全下一行、生成片段、解释代码", "color": "green" },
+          { "tag": "关系", "text": "人主导，AI 是更快的输入法", "color": "yellow" }
+        ],
+        "note": "此时 AI 还在编辑器里，等你敲下下一个键"
+      },
+      "source": "代码补全工具的分工"
+    },
+    {
+      "id": "a018",
+      "chapter": 3,
+      "template": "stats",
+      "kicker": "③ 三代形态",
+      "say": "回头看成三步：先是补全，后来是对话，再后来是 Agent 自己动手。",
+      "caption": "三代 AI 编程：补全 → 对话 → Agent。",
+      "hold": 0.45,
+      "data": {
+        "kind": "cards",
+        "items": [
+          { "value": "补全", "label": "第一代", "sub": "在光标后接一行", "color": "blue" },
+          { "value": "对话", "label": "第二代", "sub": "整段解释与改写", "color": "green" },
+          { "value": "Agent", "label": "第三代", "sub": "自己读文件、跑命令", "color": "orange" }
+        ],
+        "note": "交互粒度越来越大：行 → 段 → 整个任务"
+      },
+      "source": "AI 编程的三代形态"
+    },
+    {
+      "id": "a019",
+      "chapter": 4,
+      "template": "hero",
+      "kicker": "① 2025",
+      "say": "2025 年，编程 Agent 开始住进终端：Claude Code、Codex CLI、Gemini CLI 相继登场。",
+      "caption": "2025：Agent 走进终端，一批命令行编程工具登场。",
+      "hold": 0.55,
+      "data": {
+        "emoji": "🤖",
+        "big": "2025",
+        "size": 190,
+        "color": "orange",
+        "title": "Agent 走进终端",
+        "sub": "Claude Code · Codex CLI · Gemini CLI",
+        "chips": ["Claude Code", "Codex CLI", "Gemini CLI"]
+      },
+      "source": "终端编程 Agent（2025）"
+    },
+    {
+      "id": "a020",
+      "chapter": 4,
+      "template": "bullets",
+      "kicker": "② 共同点",
+      "say": "这些终端 Agent 有几个共同点：一个命令行程序，能读文件、改文件、跑命令，还能自己循环到任务完成。",
+      "caption": "终端 Agent：一个命令行程序，自己读改跑、循环到完成。",
+      "hold": 0.45,
+      "data": {
+        "title": "终端 Agent 的共同点",
+        "items": [
+          { "tag": "形态", "text": "一个命令行程序，不打开图形界面", "color": "orange" },
+          { "tag": "动作", "text": "读文件、改文件、执行命令、看输出", "color": "blue" },
+          { "tag": "循环", "text": "自己规划下一步，直到任务完成", "color": "green" },
+          { "tag": "权限", "text": "危险动作之前先要你确认", "color": "red" }
+        ],
+        "note": "不是提示框，而是一个能操作仓库的执行者"
+      },
+      "source": "终端 Agent 的共性"
+    },
+    {
+      "id": "a021",
+      "chapter": 4,
+      "template": "versus",
+      "kicker": "③ 助手 vs Agent",
+      "say": "和编辑器里的助手比一比：一个是副驾驶，帮你想；一个是拿着工具的自己人，替你干。",
+      "caption": "IDE 助手：帮你想；终端 Agent：替你干。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "IDE 助手",
+          "sub": "编辑器里的副驾驶",
+          "color": "blue",
+          "ghost": "IDE",
+          "items": ["以光标位置为中心", "回答你问的问题", "改动要你逐条应用", "范围限于当前文件"]
+        },
+        "right": {
+          "title": "终端 Agent",
+          "sub": "拿着工具的执行者",
+          "color": "orange",
+          "ghost": "CLI",
+          "items": ["以任务目标为中心", "自己决定读哪些文件", "直接写文件、跑测试", "范围是整个仓库"]
+        },
+        "foot": "从「帮你写」到「替你把事做完」"
+      },
+      "source": "IDE 助手与终端 Agent 对比"
+    },
+    {
+      "id": "a022",
+      "chapter": 4,
+      "template": "steps",
+      "kicker": "④ 四步闭环",
+      "say": "一个任务跑下来是四步闭环：理解目标、拆解计划、动手执行、验收收尾。",
+      "caption": "四步闭环：理解 → 拆解 → 执行 → 验收。",
+      "hold": 0.45,
+      "data": {
+        "steps": [
+          { "n": 1, "title": "理解目标", "sub": "读仓库结构与说明", "color": "blue" },
+          { "n": 2, "title": "拆解计划", "sub": "列出要改的文件", "color": "green" },
+          { "n": 3, "title": "动手执行", "sub": "编辑、运行、看结果", "color": "orange" },
+          { "n": 4, "title": "验收收尾", "sub": "跑测试、汇报改动", "color": "purple" }
+        ],
+        "active": 2,
+        "note": "循环直到目标达成：读 → 想 → 做 → 验"
+      },
+      "source": "终端 Agent 的工作循环"
+    },
+    {
+      "id": "a023",
+      "chapter": 4,
+      "template": "table",
+      "kicker": "⑤ 四个工具",
+      "say": "把当时几个代表工具列出来，形态一样，侧重点各有不同。",
+      "caption": "四个终端工具：形态相同，各有侧重。",
+      "hold": 0.5,
+      "data": {
+        "cols": ["工具", "形态", "特点"],
+        "rows": [
+          ["Claude Code", "终端 Agent", "命令行启动，读写仓库"],
+          ["Codex CLI", "终端 Agent", "开源，可本地运行"],
+          ["Gemini CLI", "终端 Agent", "开源，终端内交互"],
+          ["Aider", "终端配对", "与 Git 协作改代码"]
+        ],
+        "note": "共同点：都在终端里，都能直接改你的仓库"
+      },
+      "source": "终端编程工具一览"
+    },
+    {
+      "id": "a024",
+      "chapter": 5,
+      "template": "bullets",
+      "kicker": "① 协议与约定",
+      "say": "Agent 要能干活，就得接工具、读规矩。2024 年 11 月，Anthropic 开源了模型上下文协议 MCP。",
+      "caption": "2024 年 11 月 MCP 开源：模型接工具有了统一协议。",
+      "hold": 0.45,
+      "data": {
+        "title": "让 Agent 接入世界的两样东西",
+        "items": [
+          { "tag": "MCP", "text": "2024 年 11 月开源，统一模型与工具的接口", "color": "green" },
+          { "tag": "AGENTS.md", "text": "给 Agent 读的项目说明书", "color": "blue" },
+          { "tag": "意义", "text": "工具接一次，所有 Agent 都能用", "color": "orange" }
+        ],
+        "note": "Agent 的能力边界，取决于它能接到多少工具"
+      },
+      "source": "Model Context Protocol（2024-11）"
+    },
+    {
+      "id": "a025",
+      "chapter": 5,
+      "template": "flow",
+      "kicker": "② MCP 链路",
+      "say": "MCP 的链路很简单：模型决定调用工具，客户端把请求转给对应的服务，服务操作工具和数据，再把结果送回来。",
+      "caption": "MCP：模型 → 客户端 → 服务 → 工具与数据。",
+      "hold": 0.5,
+      "data": {
+        "active": 1,
+        "nodes": [
+          { "label": "模型", "sub": "决定调用工具", "color": "blue" },
+          { "label": "MCP 客户端", "sub": "内置在 Agent 里", "color": "green" },
+          { "label": "MCP 服务", "sub": "数据库 / API / 文件", "color": "orange" },
+          { "label": "工具与数据", "sub": "执行并返回结果", "color": "purple" }
+        ],
+        "note": "一个协议：左边是模型，右边是任意系统"
+      },
+      "source": "MCP 架构"
+    },
+    {
+      "id": "a026",
+      "chapter": 5,
+      "template": "hero",
+      "kicker": "③ 协议的意义",
+      "say": "MCP 把「模型怎么用工具」变成了标准件：写完一个服务，任何支持 MCP 的 Agent 都能接上。",
+      "caption": "MCP：模型怎么用工具，变成了标准件。",
+      "hold": 0.55,
+      "data": {
+        "big": "MCP",
+        "size": 200,
+        "color": "green",
+        "title": "模型上下文协议",
+        "sub": "Model Context Protocol · 2024 年 11 月开源",
+        "chips": ["MCP 客户端", "MCP 服务", "工具与数据"]
+      },
+      "source": "Model Context Protocol"
+    },
+    {
+      "id": "a027",
+      "chapter": 6,
+      "template": "hero",
+      "kicker": "① ADE 是什么",
+      "say": "当 Agent 成为主力，开发环境也得跟着变。第三个形态登场：ADE，Agent 开发环境。",
+      "caption": "ADE：为 Agent 造的开发环境。",
+      "hold": 0.55,
+      "data": {
+        "emoji": "🧩",
+        "big": "ADE",
+        "size": 200,
+        "color": "purple",
+        "title": "Agent Development Environment",
+        "sub": "为 Agent 造的开发环境：人定目标，Agent 干活",
+        "chips": ["目标", "上下文", "执行", "验收"]
+      },
+      "source": "Agent Development Environment"
+    },
+    {
+      "id": "a028",
+      "chapter": 6,
+      "template": "bullets",
+      "kicker": "② 四个特征",
+      "say": "ADE 和 IDE 的差别，可以从四个特征看：以任务为中心、管上下文、能并行、可观测。",
+      "caption": "ADE 四特征：任务中心、上下文、并行、可观测。",
+      "hold": 0.45,
+      "data": {
+        "title": "ADE 的四个特征",
+        "items": [
+          { "tag": "任务为中心", "text": "不是打开文件，而是下达目标", "color": "purple" },
+          { "tag": "上下文管理", "text": "整个仓库的知识、规范与记忆", "color": "green" },
+          { "tag": "并行执行", "text": "多个 Agent 同时做不同任务", "color": "blue" },
+          { "tag": "可观测", "text": "每一步动作与结果都能回看", "color": "orange" }
+        ],
+        "note": "从「编辑文件」转向「交付任务」"
+      },
+      "source": "ADE 的特征"
+    },
+    {
+      "id": "a029",
+      "chapter": 6,
+      "template": "layers",
+      "kicker": "③ 四层结构",
+      "say": "拆开来看，ADE 是四层：界面层、Agent 层、上下文层、执行层。",
+      "caption": "ADE 四层：界面、Agent、上下文、执行。",
+      "hold": 0.5,
+      "data": {
+        "rows": [
+          { "name": "界面层", "note": "任务面板 · 对话 · 验收", "layers": [{ "key": "ui", "n": 6 }], "noteColor": "blue" },
+          { "name": "Agent 层", "note": "规划 · 拆解 · 调度", "layers": [{ "key": "agent", "n": 6 }], "noteColor": "purple" },
+          { "name": "上下文层", "note": "代码索引 · 规范 · 记忆", "layers": [{ "key": "ctx", "n": 6 }], "noteColor": "green" },
+          { "name": "执行层", "note": "终端 · 沙箱 · 工具 · Git", "layers": [{ "key": "exec", "n": 6 }], "noteColor": "orange" }
+        ],
+        "legend": [
+          { "key": "ui", "label": "交互界面 · 人", "color": "blue" },
+          { "key": "agent", "label": "Agent 编排 · 决策", "color": "purple" },
+          { "key": "ctx", "label": "上下文记忆 · 知识", "color": "green" },
+          { "key": "exec", "label": "执行沙箱 · 动手", "color": "orange" }
+        ],
+        "note": "四层各管一件事：谁下达、谁决策、谁知道、谁动手"
+      },
+      "source": "ADE 的分层结构"
+    },
+    {
+      "id": "a030",
+      "chapter": 6,
+      "template": "table",
+      "kicker": "④ 五维对照",
+      "say": "把三代放在五个维度上对照：入口、驱动方式、交互单位、上下文，还有典型形态。",
+      "caption": "五维对照：入口、驱动、交互单位、上下文、形态。",
+      "hold": 0.5,
+      "data": {
+        "cols": ["维度", "IDE", "CLI", "ADE"],
+        "rows": [
+          ["入口", "图形界面", "命令行", "任务面板"],
+          ["驱动", "人操作鼠标", "人敲命令", "人给目标"],
+          ["交互单位", "文件与光标", "命令与管道", "任务与验收"],
+          ["上下文", "项目索引", "当前目录", "仓库与记忆"],
+          ["典型形态", "VS Code", "终端 Agent", "2025 年起"]
+        ],
+        "focusRow": 4,
+        "note": "不是谁取代谁：三代解决的是不同粒度的问题"
+      },
+      "source": "IDE / CLI / ADE 对照"
+    },
+    {
+      "id": "a031",
+      "chapter": 6,
+      "template": "versus",
+      "kicker": "⑤ 谁被取代",
+      "say": "那 IDE 会消失吗？不会。变的是重心：界面下沉，任务上浮。",
+      "caption": "IDE 不会消失，消失的是「以文件为中心」的重心。",
+      "hold": 0.5,
+      "data": {
+        "left": {
+          "title": "IDE 不会消失",
+          "sub": "细粒度编辑仍在",
+          "color": "blue",
+          "ghost": "IDE",
+          "items": ["写代码最细的界面", "重构与调试依然顺手", "语言服务的积累还在"]
+        },
+        "right": {
+          "title": "研发重心在迁移",
+          "sub": "从编辑到任务",
+          "color": "purple",
+          "ghost": "ADE",
+          "items": ["人管目标与验收", "Agent 管读写与执行", "环境开始为 Agent 设计"]
+        },
+        "foot": "界面下沉，任务上浮：IDE 成了 ADE 里的一层"
+      },
+      "source": "IDE 与 ADE 的关系"
+    },
+    {
+      "id": "a032",
+      "chapter": 7,
+      "template": "bullets",
+      "kicker": "① 三代遗产",
+      "say": "三代各留下了一份遗产：IDE 教会我们集成，CLI 教会我们组合，ADE 把两者交给 Agent 调遣。",
+      "caption": "三代遗产：集成、组合、交给 Agent。",
+      "hold": 0.45,
+      "data": {
+        "title": "三代各留下什么",
+        "items": [
+          { "tag": "IDE", "text": "教会我们把工具集成起来", "color": "blue" },
+          { "tag": "CLI", "text": "教会我们组合与自动化", "color": "green" },
+          { "tag": "ADE", "text": "把两者交给 Agent 调遣", "color": "purple" }
+        ],
+        "note": "每一代都把上一代收编，而不是丢掉"
+      },
+      "source": "三代开发环境小结"
+    },
+    {
+      "id": "a033",
+      "chapter": 7,
+      "template": "hero",
+      "kicker": "② 收尾",
+      "say": "从 1976 年终端里的 Emacs，到 2025 年住进终端的 Agent：工具一直在变，把想法变成可运行的软件，这件事没变。",
+      "caption": "工具在变，把想法变成可运行的软件这件事没变。",
+      "hold": 0.55,
+      "data": {
+        "big": "IDE → ADE",
+        "size": 120,
+        "color": "purple",
+        "title": "工具在变，交付没变",
+        "sub": "把想法变成可运行的软件",
+        "chips": ["1976 Emacs", "2025 Agent", "下一步"]
+      },
+      "source": "本期小结"
+    }
+  ]
+}

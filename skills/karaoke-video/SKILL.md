@@ -54,7 +54,7 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
 - 实拍母版压字幕 → `multilingual-video-poetry`
 - **生成 BGM 床 / 定床位** → `bgm-bed`
 - **音乐欣赏 / 听辨教学**（真实录音是内容本体、乐谱-录音对齐出时间轴）→ `music-annotate-video`
-- **短语句式系列**（多集同构：一句话 × 12 语种对照 + 封面 + 发布词）→ `phrase-series`（本 skill 是它的底座）
+- **多语种多集系列**（美食/水果/短语句式等多集同构海报 + 跟读视频）→ `multilingual-series`（本 skill 是它的底座）
 - 写发布词 → `publish-copy`
 - 真的点发布 → `multilingual-video-publishing`
 
@@ -124,7 +124,7 @@ BGM 在这里是**线性增益 `amix … normalize=0`**（床垫在旁白下 ~22
 - **主角框必须是定尺寸元素**：build_video 截图的是 `?lang=&state=` 状态页，页内脚本把主角词二分拟合到舞台框——**舞台框若跟随文字收缩（内容自适应宽），拟合量到的就是「当前字号的自身宽度」**，循环依赖把字号压到 ~12px（2026-11-07 水果系列 ep01 实测，用户圈词打回）。修法：词框 `width: 100%`（或定 px），拟合才有稳定目标。
 - **拟合量的是 `inline` 的词元素，不是块级容器**：`getBoundingClientRect()` 对块级 `.word` 返回的是容器宽（词再大也「不溢出」，二分一路放大，词最后撑出画幅边缘）。量 `.tok` 这种 inline 元素（收缩到文字宽），或把 `.word` 设成 `inline-block`。2026-12-09 实测：竖版希伯来 / 印地语被切掉左右两端，横版靠高度约束侥幸没炸。
 - **先显示场景、再等字体，最后拟合**：`document.fonts.ready` 只等**已经在用**的字面——场景还是 `display:none` 时字体请求根本没发生，`ready` 立刻 resolve，拟合量到的是 fallback 度量；真字体换上后更宽，词就溢出了。顺序必须是 `sc.classList.add('on')` → `document.fonts.ready.then(...)` → 二分拟合 → 打状态类。
-- **N 个词的场景**（一组水果 / 一组单词）：不加「另一份大字」——**把原有词直接放大**，当前项用卡片框 + 词的品牌底色高亮，其余项 dim ≥ 0.45。横版一行 N 卡、竖版 2×2；卡宽按「N×卡宽 + (N−1)×gap ≤ 画幅−2×padding」预算（fruit-vocab-series 的 build_episode 是参考实现）。
+- **N 个词的场景**（一组水果 / 一组单词）：不加「另一份大字」——**把原有词直接放大**，当前项用卡片框 + 词的品牌底色高亮，其余项 dim ≥ 0.45。横版一行 N 卡、竖版 2×2；卡宽按「N×卡宽 + (N−1)×gap ≤ 画幅−2×padding」预算（`multilingual-series` 的 `series/fruit-vocab-series/build_episode.mjs` 是参考实现）。
 - **视口亏空**：build_video 已双向补偿（窗口 = W+亏空.w / H+亏空.h，截图后裁回 W×H）——Edge 实测右 24 / 底 93 CSS px 不补的话场景右/底被切、露出 body 底色带（「画面溢出」的体感来源）。场景页是**定宽定高精确画幅**，两个方向都必须补（与 poster 渲染「只补高度」的差异见 build_video 头注）。
 - **成片验收加一道 `feuille karaoke check-edges`**（帧边缘溢出门）：状态帧 4px 边缘带出现非纸色像素 = 元素出画，退出码 1。intro/outro 封面卡自带平台契约彩色边框，`--skip intro.png,outro.png` 不进门。
 
@@ -241,9 +241,8 @@ pipeline.
   "a cup of tea" project (`video_src.html` with all 12 scenes' token
   markup, `voices.json`, `video.json`): the per-script scene markup
   reference
-- `feuille karaoke tts|build|verify-sync|scan-blank`（@feuille/karaoke 包）
-  — 四段产线入口（promoted from `scripts/gen_tts.py` / `build_video.py` /
-  `verify_sync.py` / `scan_blank.py`；底床生成在 `bgm-bed`，不在这里）
+- `feuille karaoke tts|build|verify-sync|scan-blank|check-edges`（@feuille/karaoke 包）
+  — 五段产线入口（底床生成在 `bgm-bed`，不在这里）
 - `references/av-sync.md` — edge-tts WordBoundary semantics, **boundary coverage gated by the voice's language** (a zh voice drops Cyrillic/Arabic/Devanagari/Hebrew → `null` token times), punctuation and attached marks must not reach the TTS text, concat drift and the exact-frame-count fix, fps snapping, verification methodology
 - `references/delivery-check.md` — **交付前自检**：为什么门禁全绿仍然要返工、
   歧义指令的处理规则、必须亲手看的时刻清单、封面 `vw` / `scan_blank` 盲区 /

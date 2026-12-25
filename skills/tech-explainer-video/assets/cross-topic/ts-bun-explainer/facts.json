@@ -1,0 +1,8 @@
+[
+  { "id": "ts-preview-2012", "value": "2012", "beats": ["b003", "b011"], "source": "TypeScript 0.8 公开预览，2012 年（微软）" },
+  { "id": "erasable-syntax-58", "value": "5.8", "beats": ["b014"], "source": "TypeScript 5.8 引入 erasableSyntaxOnly（2025）" },
+  { "id": "bun-1-0", "value": "2023-09-08", "beats": ["b018", "b030"], "source": "Bun 1.0 正式发布，2023 年 9 月 8 日" },
+  { "id": "jsc-tiers", "value": "LLInt", "beats": ["b023"], "source": "JavaScriptCore 分层执行：LLInt → Baseline JIT → DFG JIT → FTL JIT" },
+  { "id": "bun-public-2022", "value": "2022", "beats": ["b018", "b029"], "source": "Bun 首个公开版本，2022 年 7 月" },
+  { "id": "bun-windows", "value": "2024", "beats": ["b029"], "source": "Bun 1.1 起正式支持 Windows（2024）" }
+]

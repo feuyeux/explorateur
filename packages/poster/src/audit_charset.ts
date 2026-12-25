@@ -149,19 +149,23 @@ export function check(srcPath: string, specPath: string): [CharsetMissing[], Rec
   return [missing, counts]
 }
 
-/** 垫片规则绑定门（模块头第二道门）。 */
+/** 垫片规则绑定门（模块头第二道门；含原 check_ksyl_bind.py 的大小写精确匹配与裸 ksyl 门）。 */
 export function checkPatchBindings(srcPath: string): string[] {
   const src = readFileSync(srcPath, 'utf8')
-  const defined = new Set<string>()
+  const definedExact = new Set<string>()
+  const definedUpper = new Set<string>()
   for (const sm of src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
     const sty = sm[1]!.replace(/\/\*[\s\S]*?\*\//g, '') // CSS 注释是散文，不是规则
-    for (const m of sty.matchAll(/\.k([0-9A-Fa-f]{4})\s*[{,]/g)) defined.add(m[1]!.toUpperCase())
+    for (const m of sty.matchAll(/\.k([0-9A-Fa-f]{4})\s*[{,]/g)) {
+      definedExact.add(m[1]!)
+      definedUpper.add(m[1]!.toUpperCase())
+    }
   }
 
   const body = bodyOf(src)
   const problems: string[] = []
   const used = new Set<string>()
-  const openCls: string[][] = []
+  const openCls: Array<{ pcs: string[]; bareKsyl: boolean }> = []
   for (const m of body.matchAll(/<(\/?)([\w-]+)([^>]*)>|([^<]+)/g)) {
     const closing = m[1]!
     if (closing) {
@@ -173,16 +177,24 @@ export function checkPatchBindings(srcPath: string): string[] {
       const attrs = m[3] ?? ''
       if (VOID.has(name.toLowerCase()) || attrs.trimEnd().endsWith('/')) continue // 永不被闭合
       const cm = attrs.match(/class="([^"]*)"/)
-      const pcs = (cm ? cm[1]!.split(/\s+/) : []).filter((c) => PATCH_CLASS.test(c))
-      openCls.push(pcs)
+      const all = cm ? cm[1]!.split(/\s+/).filter(Boolean) : []
+      const pcs = all.filter((c) => PATCH_CLASS.test(c))
+      // 显式标了 ksyl 但既没带合法 kXXXX 也没走融合渐变 .cv → 漏绑补丁类
+      const bareKsyl = all.includes('ksyl') && pcs.length === 0 && !all.includes('cv')
+      openCls.push({ pcs, bareKsyl })
       continue
     }
     const glyphs = unescapeHtml(m[4] ?? '').trim()
-    if (!openCls.length || !openCls[openCls.length - 1]!.length || !glyphs) {
-      continue // 不在垫片 span 里 / 纯空白
+    const top = openCls[openCls.length - 1]
+    if (!top || !glyphs) continue
+    if (top.bareKsyl) {
+      problems.push(`ksyl: glyph '${glyphs}' has class="ksyl" without a valid .kXXXX patch class (or .cv fusion)`)
+      continue
     }
-    for (const cls of openCls[openCls.length - 1]!) {
-      const want = parseInt(cls.slice(1), 16)
+    if (!top.pcs.length) continue
+    for (const cls of top.pcs) {
+      const hex = cls.slice(1)
+      const want = parseInt(hex, 16)
       used.add(want.toString(16).toUpperCase().padStart(4, '0'))
       const gl = [...glyphs] // Python len()/ord() 按码点数：一个星面字形 .length 会是 2
       if (gl.length !== 1) {
@@ -194,10 +206,16 @@ export function checkPatchBindings(srcPath: string): string[] {
             + `not U+${want.toString(16).toUpperCase().padStart(4, '0')} — wearing another glyph's patches`,
         )
       }
-      if (!defined.has(cls.slice(1).toUpperCase())) problems.push(`${cls}: no CSS rule .${cls} defined in the poster`)
+      if (!definedExact.has(hex)) {
+        if (definedUpper.has(hex.toUpperCase())) {
+          problems.push(`${cls}: CSS class case mismatch (HTML uses .${cls}, stylesheet defines different case)`)
+        } else {
+          problems.push(`${cls}: no CSS rule .${cls} defined in the poster`)
+        }
+      }
     }
   }
-  for (const cp of [...defined].filter((c) => !used.has(c)).sort()) {
+  for (const cp of [...definedUpper].filter((c) => !used.has(c)).sort()) {
     problems.push(`orphan rule .k${cp} is defined but worn by no glyph`)
   }
   return problems

@@ -17,7 +17,7 @@
 三处都**不报错**——漏改只会静静渲出一个残缺的语言牌。更糟的是 `langLabel` 每个语种在
 28 条人设记录里各存一份（2 人/语种），实际只有 14 个不同值。
 
-现在三样都从本目录派生（`src/usine/data.py`：`fonts_css()` / `flags()` / `lang_label()`），
+现在三样都从本目录派生（`packages/core/src/data.ts`：`fontsCss()` / `flags()` / `langLabel()`），
 `intro_cards` 不再抄第二份。
 
 ## 体例

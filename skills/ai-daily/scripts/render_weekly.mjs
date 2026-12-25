@@ -6,7 +6,10 @@
 // 只说明我们抓了多少条，说明不了任何事；头版右栏改成「本周数字」，
 // 每个数字都带出处、都能点回原文。
 import { SECTIONS, sectionById } from './sources.mjs'
-import { esc, fmtDate, fmtDateTime, editionOf, CSS } from './render.mjs'
+import {
+  esc, fmtDate, fmtDateTime, editionOf,
+  pageShell as basePageShell, topbar, masthead, sourceLedger, footerBlock, isWideHeadline,
+} from './render.mjs'
 
 const WEEKLY_CSS = `
 .w-front{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:24px;align-items:start;
@@ -81,46 +84,7 @@ const WEEKLY_CSS = `
 `
 
 function pageShell(title, body, edition) {
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(edition.name)} —— 一周的 AI 行业主线、头条、要闻、脉络与数字，每条都带原文链接与数字对账">
-<style>${CSS}${WEEKLY_CSS}</style>
-</head>
-<body>
-<div class="sheet">
-${body}
-</div>
-</body>
-</html>`
-}
-
-function topbar(report) {
-  const d = fmtDate(report.generatedAt, { year: 'numeric', month: 'long', day: 'numeric' })
-  const wd = fmtDate(report.generatedAt, { weekday: 'long' })
-  return `<div class="topbar">
-  <div>${esc(d)} · ${esc(wd)}</div>
-  <div class="mid">${esc(editionOf(report).mid)}</div>
-  <div class="r">第 ${report.issueNo} 期 · 本期 ${report.pageCount} 版</div>
-</div>`
-}
-
-function masthead(report) {
-  const bars = Array.from({ length: 9 }, () => '<i></i>').join('')
-  return `<div class="masthead">
-  <div>
-    <h1>${esc(editionOf(report).name)}</h1>
-    <div class="en">ARTIFICIAL INTELLIGENCE <em>${esc(editionOf(report).en)}</em></div>
-  </div>
-  <div class="flag">
-    <div class="bars">${bars}</div>
-    <div class="word">${esc(editionOf(report).word)}</div>
-    <div class="sub">${esc(editionOf(report).sub)}</div>
-  </div>
-</div>`
+  return basePageShell(title, body, edition, WEEKLY_CSS)
 }
 
 function blackband(report) {
@@ -153,7 +117,7 @@ function leadBlock(report, byId) {
   return `<div class="w-lead">
   <span class="badge">本周头条</span>
   <div class="kicker">${esc(lead.sectionName ?? '')} · ${esc(lead.sourceName)}</div>
-  <h1 class="leadhead${/[\u3400-\u9fff]/.test(titleOf(lead)) && titleOf(lead).length > 17 ? ' long' : ''}">${esc(titleOf(lead))}</h1>
+  <h1 class="leadhead${isWideHeadline(titleOf(lead)) ? ' long' : ''}">${esc(titleOf(lead))}</h1>
   <div class="lede">${w.lead.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
   <div class="meta">${others.length ? `相关报道：${others.map(cite).join('；')}<br>` : ''}原文标题：${esc(lead.title)}<br>原文链接：<a href="${esc(lead.url)}" target="_blank" rel="noopener">${esc(lead.url)}</a></div>
 </div>`
@@ -233,27 +197,6 @@ function tocBlock(report) {
 </div>`
 }
 
-function sourceLedger(report) {
-  const rows = report.sources.map((s) => `<tr>
-    <td>${esc(s.name)}</td>
-    <td>${esc(s.sectionName)}</td>
-    <td class="${s.ok ? 'ok' : 'bad'}">${s.ok ? `${s.count} 条` : `失败：${esc(s.error ?? '未知')}`}</td>
-    <td class="${s.ok ? 'ok' : 'bad'}">${s.ok ? (s.kept ?? 0) + ' 条' : '—'}</td>
-  </tr>`).join('\n')
-  const filtered = report.counts?.filtered ?? 0
-  const filteredNote = filtered
-    ? `<p class="filt">相关性闸：本窗口内另有 <b>${filtered}</b> 条与 AI 无关或属垃圾条目未予收录（明细见 items.json 的 filtered 段）。</p>`
-    : ''
-  return `<div class="srclist">
-  <h3>信源台账</h3>
-  <table>
-    <thead><tr><th>信源</th><th>默认栏目</th><th>抓取</th><th>收录</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>
-  ${filteredNote}
-</div>`
-}
-
 function noteBlock(report) {
   const c = report.counts
   const w = report.weekly
@@ -263,12 +206,7 @@ function noteBlock(report) {
   </div>`
 }
 
-function footerBlock(report) {
-  return `<footer>
-  <div>${esc(editionOf(report).name)} · 第 ${report.issueNo} 期 · 生成于 ${esc(fmtDateTime(report.generatedAt))}（${esc(report.tzLabel)}）</div>
-  <div>全部内容均带原文链接；归纳文字的数字已对账，未对账者退回条目本身。</div>
-</footer>`
-}
+const WEEKLY_FOOTER_NOTE = '全部内容均带原文链接；归纳文字的数字已对账，未对账者退回条目本身。'
 
 /** 头版。 */
 export function renderWeeklyIndex(report) {
@@ -286,7 +224,7 @@ export function renderWeeklyIndex(report) {
     tocBlock(report),
     noteBlock(report),
     sourceLedger(report),
-    footerBlock(report),
+    footerBlock(report, WEEKLY_FOOTER_NOTE),
   ].join('\n')
   return pageShell(
     `${editionOf(report).name} · 第 ${report.issueNo} 期（${fmtDate(report.generatedAt, { year: 'numeric', month: 'long', day: 'numeric' })}）`,
@@ -330,21 +268,9 @@ export function renderWeeklySection(report, section) {
 </div>`
       : '',
     '<a class="backlink" href="index.html">← 回到头版</a>',
-    footerBlock(report),
+    footerBlock(report, WEEKLY_FOOTER_NOTE),
   ].join('\n')
   return pageShell(`${section.name} · ${editionOf(report).name} 第 ${report.issueNo} 期`, body, editionOf(report))
-}
-
-/** 给门禁用：周报页面里应该出现的条目 id 集合（按版）。 */
-export function citedBySection(report) {
-  const map = new Map()
-  for (const s of report.sections) {
-    const sec = report.weekly.sections?.[s.id] ?? {}
-    const ids = new Set()
-    for (const t of sec.threads ?? []) for (const id of t.items ?? []) ids.add(id)
-    map.set(s.id, ids)
-  }
-  return map
 }
 
 export { sectionById }

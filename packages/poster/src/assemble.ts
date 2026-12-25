@@ -7,6 +7,8 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
+import { data } from '@feuille/core'
+
 export function main(argv: string[]): number {
   const here = process.cwd()
   const src = resolve(here, argv[0] !== undefined ? argv[0]! : 'poster_src.html')
@@ -19,11 +21,6 @@ export function main(argv: string[]): number {
 
   let body = readFileSync(src, 'utf-8')
 
-  // 多主题与共享排版支持
-  const skillsRoot = ['scripts', 'assets'].includes(basename(here)) ? dirname(here) : here
-  const themeFile = join(skillsRoot, 'theme-tokens.css')
-  const typoFile = join(skillsRoot, 'typography-base.css')
-
   // 可选主题参数：--theme <name>
   let themeName: string | undefined
   for (let i = 0; i < argv.length; i++) {
@@ -32,6 +29,17 @@ export function main(argv: string[]): number {
       break
     }
   }
+
+  // 多主题与共享排版支持：优先 cwd/上级局部样式表；启用 --theme 或模板自带 data-theme 时自动回落仓库根 skills/
+  const skillsRoot = ['scripts', 'assets'].includes(basename(here)) ? dirname(here) : here
+  const wantsSharedTheme = themeName !== undefined || body.includes('data-theme=')
+  const pickCss = (name: string) => {
+    const local = join(skillsRoot, name)
+    if (existsSync(local)) return local
+    return wantsSharedTheme ? join(data.ROOT, 'skills', name) : local
+  }
+  const themeFile = pickCss('theme-tokens.css')
+  const typoFile = pickCss('typography-base.css')
 
   if (themeName !== undefined) {
     // 在 <body> / <html> 上注入 data-theme（原文件没有时）

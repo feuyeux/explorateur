@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { FeuilleError, framesFor, platform, snapToGrid } from '@feuille/core'
+import { FeuilleError, audio, framesFor, html, platform, snapToGrid } from '@feuille/core'
 
 import { numOpt, parseArgs } from './cli.js'
 
@@ -470,29 +470,25 @@ function ffmpegBin(): string {
   return platform.requireTool(platform.ffmpeg(), 'ffmpeg')
 }
 
-function ffprobeBin(): string {
-  return platform.requireTool(platform.ffprobe(), 'ffprobe')
-}
-
-/** ffprobe 取容器时长。 */
+/** ffprobe 取容器时长（委托 @feuille/core `audio.probeDuration`）。 */
 export function probeDuration(path: string): number {
-  const r = spawnSync(ffprobeBin(), [
-    '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path,
-  ], { encoding: 'utf8' })
-  if (r.status !== 0) throw new FeuilleError(`ffprobe 失败：${path}\n${(r.stderr ?? '').slice(-500)}`)
-  return Number.parseFloat(r.stdout.trim())
+  try {
+    return audio.probeDuration(path)
+  } catch (e) {
+    throw new FeuilleError(`ffprobe 失败：${path}\n${String(e)}`)
+  }
 }
 
-/** 独立解码并数出视频流实际帧数。 */
+/** 独立数出视频流实际帧数（委托 @feuille/core `audio.probeVideoFrames`）。 */
 export function probeVideoFrames(path: string): number {
-  const r = spawnSync(ffprobeBin(), [
-    '-v', 'error', '-count_frames', '-select_streams', 'v:0',
-    '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', path,
-  ], { encoding: 'utf8' })
-  if (r.status !== 0) throw new FeuilleError(`ffprobe 数帧失败：${path}\n${(r.stderr ?? '').slice(-500)}`)
-  const frames = Number.parseInt(r.stdout.trim(), 10)
+  let frames: number
+  try {
+    frames = audio.probeVideoFrames(path)
+  } catch (e) {
+    throw new FeuilleError(`ffprobe 数帧失败：${path}\n${String(e)}`)
+  }
   if (!Number.isFinite(frames) || frames < 0) {
-    throw new FeuilleError(`ffprobe 没返回有效帧数：${path}（${r.stdout.trim()}）`)
+    throw new FeuilleError(`ffprobe 没返回有效帧数：${path}（${String(frames)}）`)
   }
   return frames
 }
@@ -507,13 +503,14 @@ export function reconcileVideoFrames(
   return { scene, expectedFrames, actualFrames, diff: actualFrames - expectedFrames }
 }
 
-/** 视频流与音频流的时长差（毫秒）。 */
+/** 视频流与音频流的时长差（毫秒，委托 @feuille/core `audio.probeStreams`）。 */
 export function streamDiffMs(path: string): number {
-  const r = spawnSync(ffprobeBin(), [
-    '-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', path,
-  ], { encoding: 'utf8' })
-  if (r.status !== 0) throw new FeuilleError(`ffprobe 失败：${path}`)
-  const data = JSON.parse(r.stdout) as { streams?: Array<{ codec_type?: string; duration?: string }> }
+  let data: audio.MediaProbe
+  try {
+    data = audio.probeStreams(path)
+  } catch (e) {
+    throw new FeuilleError(`ffprobe 失败：${path}\n${String(e)}`)
+  }
   let v = 0
   let a = 0
   for (const s of data.streams ?? []) {
@@ -715,9 +712,7 @@ export function renderCreditHtml(
   return L.join('\n')
 }
 
-function esc(s: string): string {
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-}
+const esc = html.escapeHtml
 
 /** 把「秒」格式化成 mm:ss。 */
 export function fmtTime(sec: number): string {

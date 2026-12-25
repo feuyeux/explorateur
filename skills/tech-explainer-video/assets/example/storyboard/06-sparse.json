@@ -1,0 +1,121 @@
+[
+  {
+    "id": "b047", "chapter": 4, "template": "tokens", "hold": 0.55, "kicker": "DSA · DeepSeek Sparse Attention",
+    "say": "稀疏注意力：DeepSeek 的 DSA 用一个轻量 indexer 给每个历史 token 打分，query 只看分数最高的 Top-k 个。",
+    "caption": "DSA：轻量 indexer 给历史 token 打分，只看 Top-k。",
+    "source": "Sparse / Com 00:23:11–00:23:45",
+    "data": {
+      "count": 32,
+      "marks": [
+        { "from": 2, "to": 2, "color": "sparse", "kind": "flag" },
+        { "from": 6, "to": 6, "color": "sparse", "kind": "flag" },
+        { "from": 11, "to": 11, "color": "sparse", "kind": "flag" },
+        { "from": 15, "to": 15, "color": "sparse", "kind": "flag" },
+        { "from": 20, "to": 20, "color": "sparse", "kind": "flag" },
+        { "from": 24, "to": 24, "color": "sparse", "kind": "flag" },
+        { "from": 28, "to": 28, "color": "sparse", "kind": "flag" },
+        { "from": 31, "to": 31, "color": "sparse", "kind": "flag" }
+      ],
+      "legend": [
+        { "color": "sparse", "label": "被 indexer 选中的 Top-k token" },
+        { "color": "mute", "label": "未选中：不参与注意力" }
+      ],
+      "note": "GLM-5：74B 在 MLA 上加 DSA，k = 2k；KV 全部照存，省的是计算"
+    }
+  },
+  {
+    "id": "b048", "chapter": 4, "template": "layers", "hold": 0.6, "kicker": "GLM-5.2 · Index-Share",
+    "say": "智谱的 GLM-5.2 更进一步：叫 Index-Share，每四层稀疏层只跑一次 indexer，后三层直接复用。",
+    "caption": "Index-Share：每 4 层只跑一次 indexer，后 3 层复用。",
+    "source": "Sparse / Com 00:23:45–00:24:10",
+    "data": {
+      "legend": [
+        { "key": "sp", "color": "sparse", "label": "Sparse 层（复用 indexer）" },
+        { "key": "idx", "color": "orange", "label": "跑一次 Indexer" }
+      ],
+      "rows": [
+        { "name": "GLM-5 · DSA", "badge": "GL", "blocks": [{ "key": "sp", "n": 56 }], "note": "每层都跑 indexer", "noteColor": "sparse" },
+        { "name": "GLM-5.2 · Index-Share", "badge": "5.2", "repeat": 14, "seq": ["idx", "sp", "sp", "sp"], "note": "4 层只跑 1 次", "noteColor": "orange" }
+      ],
+      "note": "1M 上下文下，每 token 计算量约剩 1/3；但 KV 存储不按比例降"
+    }
+  },
+  {
+    "id": "b049", "chapter": 4, "template": "flow", "hold": 0.7, "kicker": "DeepSeek 的一条线",
+    "say": "DeepSeek 自己的主线很清楚：先把每个 token 压小，再挑着看，再先压再挑，最后跨层共享。",
+    "caption": "DeepSeek 主线：MLA → DSA → CSA+HCA → CSA-2。",
+    "source": "Sparse / Com 00:24:10–00:25:40",
+    "data": {
+      "active": 3,
+      "nodes": [
+        { "label": "MLA", "sub": "压每个 token 存多少", "color": "blue" },
+        { "label": "DSA", "sub": "挑着看", "color": "sparse" },
+        { "label": "CSA + HCA", "sub": "先压再挑", "color": "yellow" },
+        { "label": "CSA-2", "sub": "跨层共享 KV", "color": "orange" }
+      ],
+      "note": "每一步都朝「更少计算、更少 KV」走，但用的手段不同"
+    }
+  },
+  {
+    "id": "b050", "chapter": 4, "template": "flow", "hold": 0.65, "kicker": "DeepSeek V4 · CSA",
+    "say": "CSA 先把相邻四个 token 压成一个 KV item，再用 Lightning Indexer 从中挑 Top-k。",
+    "caption": "CSA：相邻 4 个 token 压成 1 个 KV item，再挑 Top-k。",
+    "source": "Sparse / Com 00:24:10–00:24:45",
+    "data": {
+      "active": 2,
+      "nodes": [
+        { "label": "相邻 4 个 token", "sub": "先压缩", "color": "blue" },
+        { "label": "1 个 KV item", "sub": "128 token 里 32 个", "color": "yellow" },
+        { "label": "Lightning Indexer", "sub": "给 item 打分", "color": "sparse" },
+        { "label": "只看 Top-k", "sub": "精读选中的 item", "color": "orange" }
+      ],
+      "note": "4 月发布的 V4：Pro 1.6T / 49B，Flash 284B / 13B，都支持 100 万上下文"
+    }
+  },
+  {
+    "id": "b051", "chapter": 4, "template": "bullets", "hold": 0.65, "kicker": "CSA / HCA 逐层交替",
+    "say": "HCA 更粗：每 128 个 token 压成一个 item，不挑，直接做注意力；两路还各带一个 128 token 的滑动窗口，逐层交替。",
+    "caption": "HCA：每 128 token 压 1 个 item；两路各带 128 token SWA 分支。",
+    "source": "Sparse / Com 00:24:45–00:25:10",
+    "data": {
+      "title": "HCA 与 SWA 分支",
+      "items": [
+        { "tag": "CSA", "text": "相邻 4 token → 1 item，再挑 Top-k", "color": "sparse" },
+        { "tag": "HCA", "text": "每 128 token → 1 item，不挑，直接做 Full", "color": "yellow" },
+        { "tag": "SWA 分支", "text": "两路都各带 128 token 不压缩的滑动窗口", "color": "green" }
+      ],
+      "note": "一层 CSA、一层 HCA 交替排列"
+    }
+  },
+  {
+    "id": "b052", "chapter": 4, "template": "stats", "hold": 0.55, "kicker": "DeepSeek V4 · 收益",
+    "say": "百万上下文下，V4 Pro 的计算量只剩上一代的 27%，KV 只剩 10%；V4 Flash 更低，10% 和 7%。",
+    "caption": "1M 上下文：V4 Pro 计算 27% / KV 10%；Flash 10% / 7%。",
+    "source": "Sparse / Com 00:25:10–00:25:28",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "27%", "label": "V4 Pro · 计算量", "sub": "对比 V3.2", "color": "orange" },
+        { "value": "10%", "label": "V4 Pro · KV cache", "sub": "对比 V3.2", "color": "blue" },
+        { "value": "10%", "label": "V4 Flash · 计算量", "sub": "对比 V3.2", "color": "yellow" },
+        { "value": "7%", "label": "V4 Flash · KV cache", "sub": "对比 V3.2", "color": "green" }
+      ],
+      "note": "100 万 token 上下文 · 对比上一代 V3.2"
+    }
+  },
+  {
+    "id": "b053", "chapter": 4, "template": "stats", "hold": 0.6, "kicker": "DeepSeek V4.1 Flash · CSA-2",
+    "say": "九月的 V4.1 Flash 把 CSA 升级成 CSA-2：跨层复用 KV 再加 FP4，全局 KV 降到每 token 890 字节，大约只有 V4 Flash 的四分之一。",
+    "caption": "V4.1 Flash：CSA-2 + FP4，global KV 降到 890 字节 / token。",
+    "source": "Sparse / Com 00:25:28–00:26:10",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "890 B", "label": "global KV / token", "sub": "约 V4 Flash 的 1/4", "color": "yellow" },
+        { "value": "20 + 20", "label": "encoder / decoder 层", "sub": "decoder 的 global KV 由 encoder 输出投影", "color": "blue" },
+        { "value": "≈ ½", "label": "prefill 计算量", "sub": "对比 V4 Flash", "color": "orange" }
+      ],
+      "note": "40 层拆成 encoder / decoder 各 20 层：prefill 计算省近一半"
+    }
+  }
+]

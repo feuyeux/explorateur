@@ -1,0 +1,226 @@
+[
+  {
+    "id": "b030", "chapter": 3, "template": "hero", "hold": 0.5, "kicker": "Linear Attention",
+    "say": "接下来是讲得最细的一类：Linear Attention。它不存 KV cache，本质是一个 RNN。",
+    "caption": "Linear Attention 不存 KV cache，本质是一个 RNN。",
+    "source": "Linear 00:10:13–00:11:10",
+    "data": {
+      "big": "Linear = RNN", "size": 104, "color": "purple",
+      "title": "不存 KV cache，只维护一个固定大小的状态",
+      "sub": "每来一个 token：读一次、更新一次"
+    }
+  },
+  {
+    "id": "b031", "chapter": 3, "template": "stateGrid", "hold": 0.55, "kicker": "KV cache vs 状态",
+    "say": "Full 要存下每个 token 的 K 和 V；Linear 只维护一个固定大小的状态矩阵，每一步原地更新。",
+    "caption": "Full 存每个 token 的 K/V；Linear 只有一个固定大小的状态。",
+    "source": "Linear 00:10:40–00:11:50",
+    "data": {
+      "left": { "title": "KV cache", "sub": "一条记录一个位置 · 哪都能切 ✓", "count": 22, "color": "blue" },
+      "right": { "title": "状态 S", "sub": "每条序列一个矩阵 · 原地更新，回不去", "size": 16, "color": "purple" },
+      "note": "以 Kimi 为例：每个 head 一个 128×128 的矩阵"
+    }
+  },
+  {
+    "id": "b032", "chapter": 3, "template": "formula", "hold": 0.55, "kicker": "原始 linear attention",
+    "say": "最原始的写法很朴素：每来一个 token，就把 k 和 v 的外积叠进状态里；读的时候用 query 去乘状态。",
+    "caption": "每来一个 token 叠一次外积；读的时候用 query 乘状态。",
+    "source": "Linear 00:11:50–00:12:30",
+    "data": {
+      "lines": [
+        { "label": "原始", "color": "purple", "expr": "S_{t} = S_{t−1} + [c:blue]k_{t} v_{t}^{T}[/c]" }
+      ],
+      "note": "读：[c:green]o_{t} = S_{t}^{T} q_{t}[/c]"
+    }
+  },
+  {
+    "id": "b033", "chapter": 3, "template": "formula", "hold": 0.6, "kicker": "为什么会不准",
+    "say": "把它展开你会发现：每个 v 都带着和其他 key 的交叉项；只有 key 近似正交，结果才约等于加权求和。",
+    "caption": "展开后全是交叉项：key 近似正交，才约等于加权求和。",
+    "source": "Linear 00:12:30–00:13:30",
+    "data": {
+      "lines": [
+        { "label": "展开", "color": "purple", "expr": "S^{T} q = v_{1}(k_{1}^{T}q) + v_{2}(k_{2}^{T}q) + v_{3}(k_{3}^{T}q) + …" },
+        { "label": "想要", "color": "green", "expr": "= Σ_{i} [c:orange]v_{i}(k_{i}^{T} q)[/c]" }
+      ],
+      "note": "128 维空间里能互相近似正交的方向有限 → 长上下文干扰、精确检索弱"
+    }
+  },
+  {
+    "id": "b034", "chapter": 3, "template": "bullets", "hold": 0.6, "kicker": "TTT 视角",
+    "say": "换个视角：状态 S 是一个小线性模型的权重，每个 token 的 K、V 是一条训练样本，更新一步就是一次梯度下降。",
+    "caption": "S 是小模型权重；每个 token 一条样本，更新一步 = 一次梯度下降。",
+    "source": "Linear 00:13:30–00:14:50",
+    "data": {
+      "title": "换个视角：TTT（test-time training）",
+      "items": [
+        { "text": "状态 S = 一个很小模型的权重", "color": "purple" },
+        { "text": "每个 token 的 K / V = 一条训练样本", "color": "purple" },
+        { "text": "更新一步 S = 做一次梯度下降", "color": "orange" }
+      ],
+      "note": "Kimi Linear 论文：把每次写回写成同一个优化目标"
+    }
+  },
+  {
+    "id": "b035", "chapter": 3, "template": "paper", "hold": 0.6, "kicker": "线性 loss 的缺陷",
+    "say": "问题就出在这个更新：原始 loss 对 S 是线性的，没有下界。结果永不收敛，重复内容被重复计数，旧内容也永远不消失。",
+    "caption": "loss 对 S 线性、没有下界：永不收敛，旧内容不消失。",
+    "source": "Linear 00:14:50–00:16:00",
+    "data": {
+      "tag": "TTT 视角 · loss 的缺陷",
+      "title": "对 S 是线性的 → 没有下界",
+      "quote": "对 S 线性、没有下界：|S| → ∞，**永远不收敛**；重复的内容被重复计数，旧内容永不消失。",
+      "source": "Kimi Linear 论文 · 把每次写回写成优化目标",
+      "stamp": "|S| → ∞", "stampColor": "red"
+    }
+  },
+  {
+    "id": "b036", "chapter": 3, "template": "steps", "hold": 0.6, "kicker": "四步演进",
+    "say": "于是有了四步演进：先学会写，再学会改，再学会忘，最后按通道去忘。",
+    "caption": "四步演进：学会写 → 学会改 → 学会忘 → 按通道忘。",
+    "source": "Linear 00:16:00–00:17:10",
+    "data": {
+      "steps": [
+        { "title": "学会写", "sub": "原始 linear：叠加外积 k vᵀ", "color": "blue" },
+        { "title": "学会改", "sub": "DeltaNet：先擦旧值再写新值", "color": "green" },
+        { "title": "学会忘", "sub": "Gated DeltaNet：一个 head 一个衰减旋钮", "color": "orange" },
+        { "title": "按通道忘", "sub": "KDA：每个通道一个遗忘速度", "color": "purple" }
+      ],
+      "note": "状态始终是同一个 128×128 矩阵"
+    }
+  },
+  {
+    "id": "b037", "chapter": 3, "template": "formula", "hold": 0.55, "kicker": "② 学会改 · DeltaNet",
+    "say": "第二步 DeltaNet：目标换成回归，写入前先沿 key 方向擦掉旧值，再写新值，loss 终于有了下界。",
+    "caption": "DeltaNet：先擦掉 key 方向的旧值再写新值，loss 有下界。",
+    "source": "Linear 00:17:10–00:17:50",
+    "data": {
+      "lines": [
+        { "label": "DeltaNet", "color": "green", "expr": "S_{t} = (I − [c:red]β_{t}[/c] k_{t} k_{t}^{T}) S_{t−1} + [c:red]β_{t}[/c] k_{t} v_{t}^{T}" }
+      ],
+      "note": "β_{t} 是学习率：先沿 key 方向擦掉旧值，再写新值"
+    }
+  },
+  {
+    "id": "b038", "chapter": 3, "template": "formula", "hold": 0.55, "kicker": "③ 学会忘 · Gated DeltaNet",
+    "say": "第三步 Gated DeltaNet：给整个状态乘一个衰减系数 α，相当于 weight decay，让旧内容能慢慢淡出。",
+    "caption": "Gated DeltaNet：乘一个标量衰减 α，相当于 weight decay。",
+    "source": "Linear 00:17:50–00:18:40",
+    "data": {
+      "lines": [
+        { "label": "Gated DeltaNet", "color": "orange", "expr": "S_{t} = (I − [c:red]β_{t}[/c] k_{t} k_{t}^{T}) [c:purple]Diag(α_{t})[/c] S_{t−1} + [c:red]β_{t}[/c] k_{t} v_{t}^{T}" }
+      ],
+      "note": "α_{t} ∈ [0,1]：整个 head 共用一个衰减旋钮 —— Qwen 3.5 / 3.8 停在这一步"
+    }
+  },
+  {
+    "id": "b039", "chapter": 3, "template": "formula", "hold": 0.6, "kicker": "④ 按通道忘 · KDA",
+    "say": "第四步是 Kimi 的 KDA：把标量衰减换成 128 维的向量，每个通道有自己的遗忘速度。",
+    "caption": "KDA：标量变成 128 维向量，每个通道有自己的遗忘速度。",
+    "source": "Linear 00:18:40–00:19:10",
+    "data": {
+      "lines": [
+        { "label": "KDA", "color": "purple", "expr": "S_{t} = (I − [c:red]β_{t}[/c] k_{t} k_{t}^{T}) [c:purple]Diag(α_{t})[/c] S_{t−1} + [c:red]β_{t}[/c] k_{t} v_{t}^{T}" },
+        { "label": "gate", "color": "purple", "expr": "[c:purple]α_{t} ∈ [0,1]^{128}[/c]" }
+      ],
+      "note": "从整个 head 一个旋钮，变成每个通道一个遗忘速度"
+    }
+  },
+  {
+    "id": "b040", "chapter": 3, "template": "rank", "hold": 0.65, "kicker": "Kimi-Linear 48B 消融",
+    "say": "Kimi-Linear 用 48B 总参、3B 激活、1.4T token 做消融：短上下文里，KDA 和 GDN 都排在 MLA 前面。",
+    "caption": "Kimi-Linear 48B：短上下文 KDA、GDN 都排在 MLA 前面。",
+    "source": "Linear 00:19:10–00:19:45",
+    "data": {
+      "cols": [
+        { "title": "短上下文", "sub": "pretraining / SFT", "color": "purple", "items": [{ "name": "KDA-H", "hi": true }, { "name": "GDN-H" }, { "name": "MLA" }] },
+        { "title": "长上下文", "sub": "128K", "color": "green", "items": [{ "name": "KDA-H", "hi": true }, { "name": "GDN-H" }, { "name": "MLA" }] },
+        { "title": "混合比例", "sub": "KDA : MLA", "color": "orange", "items": [{ "name": "3 : 1", "hi": true }, { "name": "7 : 1" }, { "name": "1 : 1" }] }
+      ],
+      "note": "48B 总参 · 3B 激活 · 1.4T token：128K 时 GDN 掉到 MLA 之后，KDA 仍第一"
+    }
+  },
+  {
+    "id": "b041", "chapter": 3, "template": "bullets", "hold": 0.55, "kicker": "比例怎么选",
+    "say": "比例也很讲究：三比一最好；七比一训练 loss 更低，但验证集明显变差；一比一推理又太贵。",
+    "caption": "3:1 最好；7:1 验证集变差；1:1 推理太贵；纯 Full 更差。",
+    "source": "Linear 00:20:10–00:21:10",
+    "data": {
+      "title": "混合比例：KDA : MLA",
+      "items": [
+        { "tag": "3 : 1", "text": "验证集最好 —— 最优解", "color": "purple" },
+        { "tag": "7 : 1", "text": "训练 loss 更低，但验证集明显变差", "color": "red" },
+        { "tag": "1 : 1", "text": "MLA 太多，推理太贵", "color": "orange" },
+        { "tag": "0 : 1", "text": "纯 Full 反而更差", "color": "blue" }
+      ]
+    }
+  },
+  {
+    "id": "b042", "chapter": 3, "template": "stats", "hold": 0.55, "kicker": "效率收益",
+    "say": "换来的是什么？KV cache 最多省 75%，一百万上下文下，预填充快 2.9 倍，解码快 7 倍。",
+    "caption": "KV 最多省 75%；1M 下 prefill 快 2.9×，decode 快 7×。",
+    "source": "Linear 00:19:14–00:19:25",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "75%", "label": "KV cache 最多省", "sub": "四层里只有一层要存", "color": "purple" },
+        { "value": "2.9×", "label": "1M 上下文 prefill 加速", "sub": "Kimi Linear", "color": "green" },
+        { "value": "7×", "label": "1M 上下文 decode 加速", "sub": "Kimi Linear", "color": "orange" }
+      ],
+      "note": "Kimi Linear 报告的数据"
+    }
+  },
+  {
+    "id": "b043", "chapter": 3, "template": "hero", "hold": 0.55, "kicker": "长上下文的小红利",
+    "say": "还有个小细节：既然 KDA 的衰减自带距离信息，那 MLA 层也就不需要 RoPE 了。",
+    "caption": "KDA 的衰减自带距离信息，MLA 层不再需要 RoPE。",
+    "source": "Linear 00:21:10–00:21:50",
+    "data": {
+      "big": "不用再调 RoPE base", "size": 82, "color": "green",
+      "title": "KDA 的衰减自带距离信息",
+      "sub": "MLA 层可以去掉 RoPE，还能转成更高效的 MQA"
+    }
+  },
+  {
+    "id": "b044", "chapter": 3, "template": "stateGrid", "hold": 0.55, "kicker": "代价 ① prefix cache",
+    "say": "代价在工程侧：KV cache 哪都能切，但 KDA 状态原地更新，没法在任意位置回退。",
+    "caption": "代价：KDA 状态原地更新，没法在任意 token 回退。",
+    "source": "Linear 00:21:50–00:22:05",
+    "data": {
+      "left": { "title": "KV cache", "sub": "任意位置都能切 ✓", "count": 22, "color": "blue" },
+      "right": { "title": "KDA 状态", "sub": "只能按块存 snapshot：512 / 6144 token 分块", "size": 16, "color": "purple" },
+      "note": "snapshot 只在部分 head 边界存 —— 对齐对话轮边界"
+    }
+  },
+  {
+    "id": "b045", "chapter": 3, "template": "bullets", "hold": 0.65, "kicker": "代价 ② 投机解码",
+    "say": "投机解码更难：草稿验证不通过，状态回不去。Kimi K3 的办法是只缓存小得多的 draft 投影输入，验证完再 replay 重建状态。",
+    "caption": "投机解码：只缓存 draft 投影输入，验证后 replay 重建状态。",
+    "source": "Linear 00:21:50–00:22:05",
+    "data": {
+      "title": "投机解码：状态回不去怎么办？",
+      "items": [
+        { "tag": "问题", "text": "验证失败时，状态已经原地推进", "color": "red" },
+        { "tag": "办法", "text": "只缓存小得多的 draft projection 输入", "color": "green" },
+        { "tag": "重建", "text": "验证后 replay 接受的 token，重建状态", "color": "green" },
+        { "tag": "合并", "text": "replay 与下一轮 draft 共用 fused kernel", "color": "orange" }
+      ],
+      "note": "同期 FlashAttention 作者实验室也独立提出了 replay SSM"
+    }
+  },
+  {
+    "id": "b046", "chapter": 3, "template": "bullets", "hold": 0.7, "kicker": "2026 年的采用者",
+    "say": "谁在用？Qwen 3.5 是 60 层、15 组，每组三个 GDN 加一个门控注意力；Kimi K3 则是 69 层 KDA 加 24 层 MLA。",
+    "caption": "Qwen 3.5：每组 3 GDN + 1 Gated Attn；Kimi K3：69 KDA + 24 MLA。",
+    "source": "Linear 00:22:06–00:23:00",
+    "data": {
+      "title": "Linear 在 2026：谁在用",
+      "items": [
+        { "tag": "Qwen 3.5 / 3.8", "text": "60 层分 15 组，每组 3 GDN + 1 Gated Attention（3.5 是 397B / 17B；3.8 到 2.4T）", "color": "purple" },
+        { "tag": "Qwen 3.8-Flash-Next", "text": "把 Gated Attention 换成自研 Sparse（Qwen 4 的实验预览）", "color": "sparse" },
+        { "tag": "Kimi K3", "text": "69 层 KDA + 24 层 MLA（上代 K2 是 61 层全 MLA）", "color": "purple" },
+        { "tag": "GLM-5.3-Flash", "text": "新基座：Sparse + Linear 混合", "color": "yellow" }
+      ]
+    }
+  }
+]

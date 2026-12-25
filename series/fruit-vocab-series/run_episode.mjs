@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url'
 
 import { platform } from '../../packages/core/src/index.ts'
 
+import { measureNarration } from '../_shared/media.mjs'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
 
@@ -55,7 +57,7 @@ function feuille(args, opts = {}) {
 
 // ---------------------------------------------------------------- 1 生成源文件（两遍：韩语融合音节要等实测）
 const buildArgs = () => ['--import', 'tsx', join(here, 'build_episode.mjs'), '--episode', String(EPISODE), '--out', OUT]
-run('node', [...buildArgs()])
+if (!SKIP_BUILD) run('node', [...buildArgs()])
 
 // ---------------------------------------------------------------- 2 字体子集
 // fetch-fonts 走 Google Fonts（网络步）：瞬时抖动会放倒整批（2026-11-07
@@ -173,7 +175,7 @@ function ROSTER_LABEL(locale) {
 // ---------------------------------------------------------------- 5b 叠印对齐门（ar/he/hi 的 4 行各查一次）
 {
   for (const [tag, hideLayer] of [['lay', 'top'], ['top', 'lay']]) {
-    const css = `\n/* overlay probe */\n.stack .${hideLayer} { visibility:hidden; }\n`
+    const css = `\n/* overlay probe */\n.stack .${hideLayer} { visibility:hidden; }\n.stack { will-change: transform; }\n`
     const p = join(OUT, 'poster_src.html')
     writeFileSync(join(OUT, `overlay_${tag}_src.html`), readFileSync(p, 'utf8').replace('</style>', `${css}</style>`), 'utf8')
     feuille(['poster', 'assemble', join(OUT, `overlay_${tag}_src.html`), join(OUT, `overlay_${tag}.html`)])
@@ -207,7 +209,7 @@ const cfg = {
   ],
 }
 writeFileSync(cfgPath, JSON.stringify(cfg, null, 1) + '\n', 'utf8')
-const nar = JSON.parse(run('node', [join(USINE, 'series', 'foodnames', 'measure_narration.mjs'), OUT], { capture: true, quiet: true }))
+const nar = measureNarration(OUT)
 console.log(`  旁白实测：${nar.narration_rms_dbfs} dBFS（最响 ${nar.loudest?.loc} / 最轻 ${nar.quietest?.loc}，跨度 ${nar.spread_db} dB）`)
 console.log(`  成片时长：${nar.video_total_s}s`)
 

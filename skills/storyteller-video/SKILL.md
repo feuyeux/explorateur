@@ -53,24 +53,24 @@ description: >
 
 ## 场景模型（幕表 schema）
 
-每幕一条记录（storyteller 项目的 `acts.py` 是唯一事实源，属性一律派生）：
+每幕一条记录（storyteller 项目的 `acts.json` 是唯一事实源，属性一律派生）：
 
-```python
-ACTS = [
-  dict(
-    id="a1",                       # 文件键（TTS/帧命名）
-    chapter="第一回",               # 幕头回目标题
-    subtitle="紫石街 · 帘下初见",   # 幕头副题
-    text="……",                     # 旁白文本（TTS 输入）
-    tokens=[...],                  # 展示 token（连续字符区间，karaoke 契约同源）
-    vowel=[...],                   # 词面强调（染色）
-    scene=["lantern_row", "table"],  # rig SCENES 真键列表（背景装置）
-    shot=dict(kind="push", start=0.92, end=1.10),  # 镜头：起止缩放
-    mood="neutral",                # 说书人本幕情绪（MOOD_FACE 真键）
-    pose="both_hands",             # 说书人本幕姿态（POSE_CODES 真键）
-    gavel=True,                    # 幕开口醒木
-    quote="……",                    # 幕尾原文摘录（小字）
-  ),
+```json
+[
+  {
+    "id": "a1",
+    "chapter": "第一回",
+    "subtitle": "紫石街 · 帘下初见",
+    "text": "……",
+    "tokens": ["..."],
+    "vowel": ["..."],
+    "scene": ["lantern_row", "table"],
+    "shot": { "kind": "push", "start": 0.92, "end": 1.10 },
+    "mood": "neutral",
+    "pose": "both_hands",
+    "gavel": true,
+    "quote": "……"
+  }
 ]
 ```
 
@@ -113,7 +113,7 @@ alpha 混合若干中间帧（ffmpeg `xfade` 或预渲混合帧皆可；默认�
 ## 管线（borrow + new）
 
 ```
-acts.py（唯一事实源）
+acts.json（唯一事实源）
   → derive：voices.json + fonts   （派生脚本；字卡页已由 render 自生成，不再消费派生 HTML）
   → feuille karaoke tts          （karaoke-video 的，逐幕 TTS + 词级时间轴）
   → feuille storyteller render-frames （本产线：书场舞台逐帧 + 自生成字卡页，镜头最后作用于整帧）

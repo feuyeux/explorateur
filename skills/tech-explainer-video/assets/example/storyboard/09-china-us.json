@@ -1,0 +1,88 @@
+[
+  {
+    "id": "b061", "chapter": 7, "template": "versus", "hold": 0.7, "kicker": "中美分化",
+    "say": "再看一眼全球格局：国内几乎每家都在改注意力架构，美国这边更多是 SWA 加少量全局层。",
+    "caption": "国内几乎都在改架构；美国多用现成的 SWA + 少量 global。",
+    "source": "中美分化 00:29:30–00:30:30",
+    "data": {
+      "left": {
+        "title": "国内：激进改架构", "color": "orange", "ghost": "CN",
+        "items": [
+          { "text": "DeepSeek：MLA → DSA → CSA-2" },
+          { "text": "Qwen：Gated DeltaNet → 自研 Sparse" },
+          { "text": "Kimi：KDA 混合" },
+          { "text": "智谱：DSA → Index-Share → 试 Linear" },
+          { "text": "MiniMax：Linear → Full → MSA" }
+        ]
+      },
+      "right": {
+        "title": "美国：SWA + 少量 global", "color": "blue", "ghost": "US",
+        "items": [
+          { "text": "Inkling / Beam / Ergo / Gemma 4" },
+          { "text": "差别只在比例与位置编码" },
+          { "text": "反例：NVIDIA Nemotron 用 Mamba 混合" },
+          { "text": "反例：Inkling 2 Mini 用 looped" }
+        ]
+      },
+      "foot": "动因：开源接力 + 算力约束 + 美国新入场者求稳"
+    }
+  },
+  {
+    "id": "b062", "chapter": 7, "template": "flow", "hold": 0.7, "kicker": "动因 ① 开源接力",
+    "say": "一个原因是开源接力：MLA 被 Kimi K2 拿去用，DSA 被智谱接住，然后智谱又做出 Index-Share。",
+    "caption": "开源接力：MLA → Kimi K2；DSA → 智谱 → Index-Share。",
+    "source": "中美分化 00:30:30–00:31:00",
+    "data": {
+      "nodes": [
+        { "label": "DeepSeek MLA", "sub": "压缩每个 token", "color": "blue" },
+        { "label": "Kimi K2", "sub": "61 层全 MLA", "color": "purple" },
+        { "label": "DeepSeek DSA", "sub": "挑着看", "color": "sparse" },
+        { "label": "智谱 GLM", "sub": "DSA → Index-Share", "color": "yellow" },
+        { "label": "试 Linear", "sub": "下一代基座", "color": "purple" }
+      ],
+      "note": "一个新机制，几个月后就被别的模型用上了"
+    }
+  },
+  {
+    "id": "b063", "chapter": 7, "template": "paper", "hold": 0.65, "kicker": "动因 ② 算力约束",
+    "say": "另一个原因是算力约束。有学者直接说，国内团队更缺算力，所以更有动力在架构上省；GLM-5 适配了七个国产芯片平台。",
+    "caption": "算力约束：GLM-5 适配 7 个国产芯片平台。",
+    "source": "中美分化 00:31:00–00:31:30",
+    "data": {
+      "tag": "观点 · 算力约束",
+      "title": "为什么国内更激进？",
+      "quote": "国内团队更缺算力，改架构省算力是更现实的路径。GLM-5 一个模型就适配了 **7 个国产芯片平台**。",
+      "source": "清华刘知远 · 公开观点 / GLM-5 技术报告",
+      "stamp": "7 个平台", "stampColor": "orange"
+    }
+  },
+  {
+    "id": "b064", "chapter": 7, "template": "bullets", "hold": 0.6, "kicker": "动因 ③ 新入场者求稳",
+    "say": "美国的新入场者把赌注押在数据、强化学习和多模态上，架构反而求稳；当然，也有反例。",
+    "caption": "美国新入场者押数据 / RL / 多模态；反例：Nemotron 用 Mamba 混合。",
+    "source": "中美分化 00:31:30–00:32:08",
+    "data": {
+      "title": "美国：新入场者押注在别处",
+      "items": [
+        { "tag": "NVIDIA Nemotron", "text": "Mamba 混合", "color": "blue" },
+        { "tag": "Inkling 2 Mini", "text": "looped transformer（后面会讲）", "color": "blue" },
+        { "tag": "Step 3.5 Flash", "text": "反例：国内的它，用的也是 SWA", "color": "green" }
+      ],
+      "note": "美国新入场者把赌注押在数据、RL、多模态，架构求稳"
+    }
+  },
+  {
+    "id": "b065", "chapter": 7, "template": "stats", "hold": 0.6, "kicker": "社会情绪",
+    "say": "舆论差异也很大。Ipsos 在三十个国家的调查里，中国有 87% 的人认为 AI 利大于弊，美国是 42%；Pew 的调查里，52% 的美国人担心多于兴奋。",
+    "caption": "Ipsos 30 国：中国 87% 认为 AI 利大于弊，美国 42%。",
+    "source": "中美分化 00:31:20–00:32:08",
+    "data": {
+      "kind": "bars", "max": 100,
+      "items": [
+        { "label": "中国 · 利大于弊", "value": "87%", "color": "orange" },
+        { "label": "美国 · 利大于弊", "value": "42%", "color": "blue" }
+      ],
+      "note": "Ipsos 30 国 · 斯坦福 AI Index / Pew 2026：52% 美国人担心多于兴奋，仅 9% 兴奋多于担心"
+    }
+  }
+]

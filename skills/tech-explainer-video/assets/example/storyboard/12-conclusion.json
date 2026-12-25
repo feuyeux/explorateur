@@ -1,0 +1,57 @@
+[
+  {
+    "id": "b076", "chapter": 10, "template": "hero", "hold": 0.6, "kicker": "结论",
+    "say": "回到开头：2026 年的开源旗舰，没有一家每层都用 Full Attention。",
+    "caption": "2026 开源旗舰：没有一家每层都用 Full Attention。",
+    "source": "结论 00:35:49–00:36:20",
+    "data": {
+      "big": "没有一家全 Full", "size": 128, "color": "orange",
+      "title": "主流 = 少量 Full（1/4–1/6）+ 大量便宜层",
+      "sub": "另一派：每层都 Sparse"
+    }
+  },
+  {
+    "id": "b077", "chapter": 10, "template": "layers", "hold": 0.65, "kicker": "三种流派",
+    "say": "主流是少量 Full 加大量便宜层，Full 大约占四分之一到六分之一；另一派是每层都稀疏；Linear 也占了一席。",
+    "caption": "主流：少量 Full（1/4–1/6）+ 大量便宜层；另一派每层 Sparse。",
+    "source": "结论 00:35:49–00:36:20",
+    "data": {
+      "legend": [
+        { "key": "full", "color": "blue", "label": "Full" },
+        { "key": "swa", "color": "green", "label": "SWA" },
+        { "key": "sp", "color": "sparse", "label": "Sparse" },
+        { "key": "lin", "color": "purple", "label": "Linear" }
+      ],
+      "rows": [
+        { "name": "混合派（主流）", "badge": "HY", "repeat": 8, "seq": ["full", "swa", "swa", "swa", "swa", "swa"], "note": "1/4–1/6 Full", "noteColor": "blue" },
+        { "name": "全稀疏派", "badge": "SP", "blocks": [{ "key": "sp", "n": 40 }], "note": "每层 Sparse", "noteColor": "sparse" },
+        { "name": "Linear 混合派", "badge": "LN", "repeat": 10, "seq": ["lin", "lin", "lin", "full"], "note": "3 : 1", "noteColor": "purple" }
+      ],
+      "note": "便宜层选哪种还没收敛：SWA 好部署，Linear 状态恒定，Sparse / Compressed 看全局"
+    }
+  },
+  {
+    "id": "b078", "chapter": 10, "template": "bullets", "hold": 0.65, "kicker": "两个问题",
+    "say": "所以以后看一个新模型，只问两个问题：Full 和便宜层的比例是多少？便宜层省的是计算、存储，还是都省？",
+    "caption": "看新模型只问两句：Full 与便宜层的比例？便宜层省的是算、存还是都省？",
+    "source": "结论 00:36:20–00:36:50",
+    "data": {
+      "title": "看一个新模型，只问两个问题",
+      "items": [
+        { "tag": "问题一", "text": "Full 层和便宜层的比例是多少？", "color": "blue" },
+        { "tag": "问题二", "text": "便宜层省的是计算、存储，还是两者都省？", "color": "orange" }
+      ],
+      "note": "回答完这两个问题，架构就基本看懂了"
+    }
+  },
+  {
+    "id": "b079", "chapter": 10, "template": "hero", "hold": 0.8, "kicker": "",
+    "say": "这一期就到这里。如果漏掉了哪个值得一看的模型，欢迎在评论区补上。",
+    "caption": "这一期就到这里，欢迎在评论区补充漏掉的模型。",
+    "source": "结论 00:36:50–00:36:56",
+    "data": {
+      "emoji": "🎬", "big": "这期就到这里", "size": 112, "color": "orange",
+      "sub": "2026 · 九大开源模型 · 注意力与 MoE"
+    }
+  }
+]

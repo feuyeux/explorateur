@@ -40,9 +40,10 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 
 import {
-  FeuilleError, roundHalfEven, audio, platform, data,
+  FeuilleError, roundHalfEven, audio, dsp, platform, data,
   fftPow2, dftAny, rfftMag, readWav,
 } from '@feuille/core'
+import { LOCAL_RATE, writeLocalBed } from './local_synth.js'
 
 // FFT / WAV 读取搬去了 @feuille/core（library：bgm-bed 与 music-annotate-video
 // 共用）。这里原样再导出一次——本包的公开面不变，既有调用点不用改。
@@ -98,23 +99,9 @@ function ffmpegBin(): string {
   return platform.requireTool(platform.ffmpeg(), 'ffmpeg')
 }
 
-/** 写 48 kHz / 立体声 / 16-bit PCM wav（RIFF 头手工拼，对应 Python wave 写模式）。 */
+/** 写 48 kHz / 立体声 / 16-bit PCM wav（委托 @feuille/core dsp.writeWav）。 */
 export function writeWav(path: string, pcm: Buffer): void {
-  const h = Buffer.alloc(44)
-  h.write('RIFF', 0, 'latin1')
-  h.writeUInt32LE(36 + pcm.length, 4)
-  h.write('WAVE', 8, 'latin1')
-  h.write('fmt ', 12, 'latin1')
-  h.writeUInt32LE(16, 16)
-  h.writeUInt16LE(1, 20) // PCM
-  h.writeUInt16LE(CHANNELS, 22)
-  h.writeUInt32LE(RATE, 24)
-  h.writeUInt32LE(RATE * CHANNELS * WIDTH, 28)
-  h.writeUInt16LE(CHANNELS * WIDTH, 32)
-  h.writeUInt16LE(WIDTH * 8, 34)
-  h.write('data', 36, 'latin1')
-  h.writeUInt32LE(pcm.length, 40)
-  writeFileSync(path, Buffer.concat([h, pcm]))
+  dsp.writeWav(path, pcm, { sampleRate: RATE, channels: CHANNELS, bitsPerSample: WIDTH * 8 })
 }
 
 // ============================================================
@@ -689,17 +676,19 @@ function listProviders(envFile: string | null): number {
   return 0
 }
 
-const USAGE = 'usage: feuille bgm gen --out <wav> [--prompt 短词]… [--text 一段] [--model lyria-realtime-exp] '
-  + '[--duration 62] [--bpm 72] [--density 0.6] [--brightness 0.4] '
+const USAGE = 'usage: feuille bgm gen --out <wav> [--provider lyria|local] [--prompt 短词]… [--text 一段] [--model lyria-realtime-exp] '
+  + '[--duration 62] [--bpm 72] [--key 62] [--density 0.6] [--brightness 0.4] '
   + '[--narration-rms-db -21.4] [--target-under-db 16] [--force] [--recheck] [--list-providers]'
 
 export async function main(argv: string[]): Promise<number> {
   let out: string | null = null
+  let provider: 'lyria' | 'local' = 'lyria'
   const prompt: string[] = []
   let text: string | undefined
   let model = 'lyria-realtime-exp'
   let duration = 62.0
   let bpm = 72
+  let keyMidi = 62
   let density = 0.6
   let brightness = 0.4
   let narrationRmsDb: number | undefined
@@ -719,6 +708,11 @@ export async function main(argv: string[]): Promise<number> {
       return argv[++i]!
     }
     if (t === '--out') out = take()
+    else if (t === '--provider') {
+      const p = take()
+      if (p !== 'lyria' && p !== 'local') throw new FeuilleError(`--provider 只认 lyria 或 local：${p}`)
+      provider = p
+    }
     else if (t === '--prompt') prompt.push(take())
     else if (t === '--text') text = take()
     else if (t === '--model') model = take()
@@ -727,6 +721,10 @@ export async function main(argv: string[]): Promise<number> {
       const v = num(t, take())
       if (!Number.isInteger(v)) throw new FeuilleError(`--bpm 要整数：${v}`)
       bpm = v
+    } else if (t === '--key') {
+      const v = num(t, take())
+      if (!Number.isInteger(v)) throw new FeuilleError(`--key 要整数：${v}`)
+      keyMidi = v
     } else if (t === '--density') density = num(t, take())
     else if (t === '--brightness') brightness = num(t, take())
     else if (t === '--narration-rms-db') narrationRmsDb = num(t, take())
@@ -752,6 +750,20 @@ export async function main(argv: string[]): Promise<number> {
     if (existsSync(p) && !force) {
       throw new FeuilleError(`${p} 已存在；生成类命令默认不覆盖（纪律 13）。确要覆盖加 --force`)
     }
+  }
+  if (provider === 'local') {
+    writeLocalBed(outPath, { duration, bpm, keyMidi })
+    writeFileSync(side, JSON.stringify({
+      provider: 'local-synth',
+      model: 'local-synth',
+      bpm_requested: bpm,
+      duration_target_s: duration,
+      prompts: [`warm sine pad, ${bpm} bpm, midi key ${keyMidi}, no percussion, no vocals`],
+      format: { rate: LOCAL_RATE, channels: 1, bit_depth: 16 },
+      preset: 'pad+motive/4-chord',
+      note: '本地合成线（feuille bgm gen --provider local）：判据由同口径 recheck 复算',
+    }, null, 2) + '\n', 'utf8')
+    return recheck(outPath, side, narrationRmsDb ?? null, targetUnderDb)
   }
   if (prompt.length === 0 && !text) {
     throw new FeuilleError('至少给一个 --prompt 或一段 --text——lyria 要提示词')

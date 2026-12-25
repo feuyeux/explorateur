@@ -28,10 +28,10 @@ description: >
 | FFT / WAV / 频段分布 | `@feuille/core` 的 `core.dsp`：`rfftMag` / `readWav`（原在 `@feuille/bgm`，因 music-annotate-video 也要用而搬进 library） | 可直接调用 |
 | 30fps 网格 / headless 截图 / 分段编码 | 帧网格吸附在 `@feuille/core` 的 `core.grid`（`snapToGrid` / `framesFor`）；截图与分段编码在 `@feuille/karaoke` | 可直接调用 |
 | 状态帧 / 装配 / 账本模板 | `assets/template/`（本 skill 内，见 Resources） | 可复制后改 |
-| 含墨扫描 | `@feuille/music` 的 `scan_ink`（原为 `assets/template/ink-scan.mjs` 独立 mjs，现已进包） | 已实测（反向自测 + 真实成片） |
+| 含墨扫描 | `@feuille/music` 的 `scan_ink`（`pnpm exec feuille music scan-ink`） | 已实测（反向自测 + 真实成片） |
 | 事实/许可账本校验 | `assets/template/validate-facts.mjs` | 已实测（反向自测） |
 | 史料图检索 | `firecrawl search`（images 源）+ `firecrawl scrape`（外部 CLI） | 可用；需 `FIRECRAWL_API_KEY`，搜索计 credits |
-| 完整历史实现 | `assets/example/`（《自新世界》Python 快照） | **只读参考，不要运行** |
+| 完整历史实现 | `assets/example/README.md`（《自新世界》算法对照归档；原 Python 快照已退役删除，完整实现在 `@feuille/music`） | **只读参考** |
 | `feuille music probe\|align\|build\|scan-ink` | `@feuille/music`（`packages/music/src/`） | **2026-11-04 归流**：可用；`probe` 探针、`align` 对齐（Tier A/B）、`build` 帧精确装配、`scan-ink` 含墨扫描 |
 | `feuille music narrate` | 同上（`src/narrate.ts`） | **2026-11-05**：旁白分段 TTS。一段一个 mp3（旁白 A → 纯聆听 → 旁白 B 要能分段摆放）；标点在源头剥（收掉「调用方剥标点」那条已知缺口）；走 `core.tts` 的内容寻址缓存，命中零请求，网络抖动不进装配环节；不依赖 edge-tts 的词边界事件 |
 | `feuille music source\|source-batch` | 同上（`src/source.ts`） | **2026-11-05**：录音来源台账。`source` 单件、`source-batch` 整表；读 Commons 出处页取许可与署名（**不采信 `extmetadata.Artist`**，它常写作曲家）；三档检索梯度；`--resume` 续跑 + 逐件落盘 |
@@ -173,12 +173,11 @@ firecrawl scrape "<File: 页 URL>" -o .firecrawl/license.md
 - **TTS**：`feuille karaoke tts`（edge-tts 协议在 `@feuille/core`），需要网络。
 - **Firecrawl CLI**（`firecrawl`，需 `FIRECRAWL_API_KEY`）：史料图检索与出处页
   抓取。先跑 `firecrawl status` 看余额；搜索计 credits，同一查询不要反复跑。
-- **分析原语**：`@feuille/bgm` 的 `rfftMag` / `readWav` / `bandShare`。本产线
+- **分析原语**：`@feuille/core` 的 `core.dsp`（`rfftMag` / `readWav`）与 `@feuille/bgm` 的 `bandShare`。本产线
   **默认不引入 Python / uv / librosa / mido**。若确有历史脚本必须参考，走
-  `assets/example/`（只读）；要执行 Python 属于明写例外：独立 uv 环境 +
+  `assets/example/README.md`（只读对照）；要执行 Python 属于明写例外：独立 uv 环境 +
   `OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2` + 单进程前台 + 不用 pyin / DTW。
-- **两个模板脚本零依赖**：`node assets/template/ink-scan.mjs` 与
-  `node assets/template/validate-facts.mjs` 只用 Node 内建模块。
+- **模板脚本零依赖**：`node assets/template/validate-facts.mjs` 只用 Node 内建模块（含墨扫描已归流至 `feuille music scan-ink`）。
 
 ## Workflow
 
@@ -250,7 +249,7 @@ firecrawl scrape "<File: 页 URL>" -o .firecrawl/license.md
 |---|---|---|---|
 | 1 | 双流时长 | `ffprobe` 视频/音频流 | 差 <50ms，理想 0 |
 | 2 | 逐场景对账 | 每段视频帧数 vs `d30(pre+body+done+tail)` | 差 0 帧 |
-| 3 | **含墨覆盖** | `node assets/template/ink-scan.mjs <out.mp4>`（参数见 `assets/template/README.md`） | 每帧 `gray<200` 占比 **≥0.2%** |
+| 3 | **含墨覆盖** | `pnpm exec feuille music scan-ink <out.mp4>` | 每帧 `gray<200` 占比 **≥0.2%** |
 | 4 | 事实/许可/图像 | `node assets/template/validate-facts.mjs`（参数见 `assets/template/README.md`） | 退出 0（交付模式，无占位符；图像长边/类型/attribution 全过） |
 | 5 | 高亮正确 | 每场景抽一帧 + 每个同步点一帧，人眼对探针数据 | 画面与 `notes/*.json` 一致 |
 | 6 | 内容诚实 | 片内「选段」角标 + 信息页摘录清单 | 与「摘录选择原则」一致 |
@@ -334,14 +333,12 @@ scan_ink 含墨扫描）。分析原语（FFT / WAV 读取）在 `@feuille/core`
 - [references/visual-research.md](references/visual-research.md) —— Firecrawl
   史料图检索：查询模板、出处页/许可验证、下载与 sha256、尺寸门槛、入账与
   失败模式。
-- `assets/template/ink-scan.mjs` —— 含墨扫描；反向自测（暖纸空页必须 FAIL、
-  0.46% 标题卡必须 PASS），命令见 `assets/template/README.md`。
+- `feuille music scan-ink`（`@feuille/music`）—— 含墨扫描；反向自测在 `packages/music/test/`（暖纸空页必须 FAIL、0.46% 标题卡必须 PASS）。
 - `assets/template/validate-facts.mjs` —— 账本机检：数字必须有出处、
   `source_ids` 必须存在、交付模式不许留占位符；反向自测命令同 README，
   并已挂进 `packages/gate/test/skills-assets.test.ts`（`pnpm verify` 会跑）。
-- `assets/dk-classical-106/` —— **DK《The Classical Music Book》106 集系列制作规划**（`PLAN.md`）+ 派生数据（`dk-tiers.tsv` 逐题分档、`mutopia-coverage.json` 328 位作曲家逐条作品数、`imslp-composers.json` 103 位 DK 作曲家 → IMSLP 规范名与有页/缺页、`imslp-audio-probe.json` 抽样作品的录音块台账）与一把尺子 `imslp-audio.mjs`（作品页 → PD 录音块，只取元数据不下载音频）。这是「一部长书怎么拆成 N 集」的范本：书条目骨架 → 分镜契约、来源可用性的四层漏斗（45 → 21 → 5）、批次切法与验收判据。**它同时是一份负结果档案**：Mutopia 撑不起经典曲目总库（106 题只有 5 题拿到「书里那一部」的谱），而 IMSLP 覆盖 91/103 位作曲家、作品页有真 PD 录音（Beethoven 第五页 27 块 / 17 PD）但**没有 MIDI、且拦截程序化下载**。下一部书照这套流程走，但**不要照抄它的结论**。
-- `assets/example/` —— 《自新世界》完整链路（Python 快照，**只读**）。读算法与
-  几何，不照抄运行方式；差异表见其 `README.md`。
+- `series/dk-classical-106/` —— **DK《The Classical Music Book》106 集系列制作规划**（`PLAN.md`，已从本 skill 迁至仓库 `series/` 内容系列产线目录）+ 派生数据（`dk-tiers.tsv` 逐题分档、`mutopia-coverage.json` 328 位作曲家逐条作品数、`imslp-composers.json` 103 位 DK 作曲家 → IMSLP 规范名与有页/缺页、`imslp-audio-probe.json` 抽样作品的录音块台账）与一把尺子 `imslp-audio.mjs`（作品页 → PD 录音块，只取元数据不下载音频）。这是「一部长书怎么拆成 N 集」的范本：书条目骨架 → 分镜契约、来源可用性的四层漏斗（45 → 21 → 5）、批次切法与验收判据。**它同时是一份负结果档案**：Mutopia 撑不起经典曲目总库（106 题只有 5 题拿到「书里那一部」的谱），而 IMSLP 覆盖 91/103 位作曲家、作品页有真 PD 录音（Beethoven 第五页 27 块 / 17 PD）但**没有 MIDI、且拦截程序化下载**。下一部书照这套流程走，但**不要照抄它的结论**。
+- `assets/example/README.md` —— 《自新世界》算法与踩坑对照（只读历史笔记；原 Python 脚本已退役，现行实现全在 `@feuille/music`）。
 - [references/music-av-traps.md](references/music-av-traps.md) —— 本产线实测
   踩过的坑全集（先读），每条带「层 / 症状 / 机检方式」索引。
 - `karaoke-video/references/av-sync.md` —— 帧精确装配纪律（本 skill 沿用；

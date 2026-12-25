@@ -7,14 +7,13 @@
 //
 // 跑法（usine/ 下）：
 //   node --import tsx series/fruit-vocab-series/make_publish.mjs --episode 1 --out examples/fruitnames-ep01
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { manifest } from '../../packages/core/src/index.ts'
+import { measureNarration, probeVideoMeta as probe } from '../_shared/media.mjs'
+import { buildSeriesManifest } from '../_shared/publish.mjs'
 
-const buildManifest = manifest.buildManifest
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
 
@@ -35,23 +34,6 @@ const ep = list.episodes.find((e) => e.episode === EPISODE)
 if (!ep) { console.error(`✖ fruitlist.json 里没有第 ${EPISODE} 集`); process.exit(1) }
 const SLUG = ep.slug
 
-// ---------------------------------------------------------------- 实测量
-function probe(file) {
-  const out = execFileSync('ffprobe', [
-    '-v', 'error', '-show_entries', 'stream=width,height,r_frame_rate,nb_frames',
-    '-show_entries', 'format=duration', '-of', 'json', file,
-  ], { encoding: 'utf8' })
-  const j = JSON.parse(out)
-  const st = (j.streams || [])[0] || {}
-  const [num, den] = String(st.r_frame_rate || '0/1').split('/')
-  return {
-    width: st.width, height: st.height,
-    fps: den && Number(den) ? Number(num) / Number(den) : Number(num),
-    frames: st.nb_frames ? Number(st.nb_frames) : null,
-    duration_s: j.format && j.format.duration ? +Number(j.format.duration).toFixed(2) : null,
-  }
-}
-
 const landscape = join(OUT, 'out', `${SLUG}_landscape.mp4`)
 const portrait = join(OUT, 'out', `${SLUG}_portrait.mp4`)
 for (const v of [landscape, portrait]) {
@@ -60,9 +42,7 @@ for (const v of [landscape, portrait]) {
 const lProbe = probe(landscape)
 const pProbe = probe(portrait)
 
-const nar = JSON.parse(execFileSync(process.execPath, [join(USINE, 'series', 'foodnames', 'measure_narration.mjs'), OUT], {
-  encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
-}))
+const nar = measureNarration(OUT)
 
 const videoCfg = JSON.parse(readFileSync(join(OUT, 'video.json'), 'utf8'))
 const bedFile = videoCfg.bgm && videoCfg.bgm.file
@@ -94,84 +74,13 @@ const facts = {
 }
 writeFileSync(join(PUBLISH, 'facts.json'), JSON.stringify(facts, null, 1) + '\n', 'utf8')
 
-// ---------------------------------------------------------------- 文案抽取（体例同 foodnames）
-function section(md, h2) {
-  const re = new RegExp(`^## ${h2.replace(/[（(].*?[)）]/g, '').trim()}[^\\n]*\\n([\\s\\S]*?)(?=\\n## |(?![\\s\\S]))`, 'm')
-  const m = re.exec(md)
-  return m ? m[1].replace(/^\n+/, '').replace(/\n+$/, '') : ''
-}
-function bodyOf(md, h2, dropFirstLine) {
-  const raw = section(md, h2)
-  const lines = raw.split('\n').map((l) => l.trim()).filter((l) => l !== '')
-  return dropFirstLine ? lines.slice(1).join('\n') : lines.join('\n')
-}
-
-const xhsMd = readFileSync(join(PUBLISH, 'xiaohongshu.md'), 'utf8')
-const dyMd = readFileSync(join(PUBLISH, 'douyin.md'), 'utf8')
-const biliMd = readFileSync(join(PUBLISH, 'bilibili.md'), 'utf8')
-
-const xhsTitle = section(xhsMd, '标题（20 字内）').split('\n')[0].trim()
-const xhsBody = [bodyOf(xhsMd, '正文', false), section(xhsMd, '话题标签')].filter(Boolean).join('\n')
-const xhsTopics = section(xhsMd, '话题标签').trim()
-
-const dyTitle = section(dyMd, '文案').split('\n')[0].trim()
-const dyBody = [bodyOf(dyMd, '文案', true), section(dyMd, '话题')].filter(Boolean).join('\n')
-const dyTopics = section(dyMd, '话题').trim()
-
-const biliTitle = section(biliMd, '标题').split('\n')[0].trim()
-const biliBody = bodyOf(biliMd, '简介', false)
-const biliTags = section(biliMd, '标签').trim().split(/\s+/).filter(Boolean)
-
-function copyMd(title, body, topics) {
-  // core parseCopy 的 SEC 头硬约定：`### <order> · <lang无空格> \`<locale>\``——
-  // 水果系列一期一条，locale 位放集号（ep01…），别放带空格的标题。
-  return [
-    `### 01 · 水果系列 \`ep${String(EPISODE).padStart(2, '0')}\``,
-    '',
-    '**标题**',
-    '```',
-    title,
-    '```',
-    '',
-    '**正文**',
-    '```',
-    body,
-    '```',
-    '',
-    '**话题**',
-    '```',
-    topics,
-    '```',
-    '',
-  ].join('\n')
-}
-
-writeFileSync(join(PUBLISH, 'copy-xiaohongshu.md'), copyMd(xhsTitle, xhsBody, xhsTopics), 'utf8')
-writeFileSync(join(PUBLISH, 'copy-douyin.md'), copyMd(dyTitle, dyBody, dyTopics), 'utf8')
-writeFileSync(join(PUBLISH, 'copy-bilibili.md'), copyMd(biliTitle, biliBody, biliTags.join(' ')), 'utf8')
-
-// ---------------------------------------------------------------- 清单
-const [man, problems] = buildManifest(
-  {
-    xiaohongshu: {
-      copy: join(PUBLISH, 'copy-xiaohongshu.md'),
-      video: () => `out/${SLUG}_portrait.mp4`,
-      cover: () => 'cover_t34.png',
-    },
-    douyin: {
-      copy: join(PUBLISH, 'copy-douyin.md'),
-      video: () => `out/${SLUG}_portrait.mp4`,
-      cover: () => 'cover_t34.png',
-    },
-    bilibili: {
-      copy: join(PUBLISH, 'copy-bilibili.md'),
-      video: () => `out/${SLUG}_landscape.mp4`,
-      cover: () => 'cover_lc.png',
-      tags: () => biliTags,
-    },
-  },
-  join(PUBLISH, 'manifest.json'),
-)
+// ---------------------------------------------------------------- 清单（直读 publish-copy H2 发布词）
+const [man, problems] = buildSeriesManifest({
+  publishDir: PUBLISH,
+  lang: '水果系列',
+  locale: `ep${String(EPISODE).padStart(2, '0')}`,
+  slug: SLUG,
+})
 
 console.log(`entries: ` + Object.entries(man).map(([k, v]) => `${k}=${v.length}`).join(' '))
 console.log(`facts: 时长 ${facts.duration_sec}s / ${facts.frames} 帧 / ${facts.fps}fps · 旁白 ${facts.narration_rms_dbfs} dBFS · 床 ${facts.bed_rms_dbfs} dBFS · gain ${facts.bgm_gain}`)

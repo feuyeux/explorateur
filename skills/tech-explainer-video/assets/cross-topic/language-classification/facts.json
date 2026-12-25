@@ -1,0 +1,174 @@
+[
+  {
+    "id": "ethnologue-7164",
+    "value": "7,164",
+    "beats": [
+      "b001",
+      "b003",
+      "b004"
+    ],
+    "source": "Ethnologue 2024（第 27 版）：现生语言 7,164 种"
+  },
+  {
+    "id": "ethnologue-142",
+    "value": "142",
+    "beats": [
+      "b003"
+    ],
+    "source": "Ethnologue 2024：142 个语系（孤立语不单列为语系）"
+  },
+  {
+    "id": "campbell-406",
+    "value": "406",
+    "beats": [
+      "b003"
+    ],
+    "source": "Lyle Campbell (2019) 把孤立语等也计入，得 406 个独立语系（转述自 Wikipedia「Language family」条目引述）"
+  },
+  {
+    "id": "niger-congo-1552",
+    "value": "1,552",
+    "beats": [
+      "b004",
+      "b005"
+    ],
+    "source": "Ethnologue 2024 语种数：Niger–Congo 1,552 种"
+  },
+  {
+    "id": "austronesian-1256",
+    "value": "1,256",
+    "beats": [
+      "b004"
+    ],
+    "source": "Ethnologue 2024 语种数：Austronesian 1,256 种"
+  },
+  {
+    "id": "tng-481",
+    "value": "481",
+    "beats": [
+      "b004"
+    ],
+    "source": "Ethnologue 2024 语种数：Trans–New Guinea 481 种"
+  },
+  {
+    "id": "sino-tibetan-458",
+    "value": "458",
+    "beats": [
+      "b004"
+    ],
+    "source": "Ethnologue 2024 语种数：Sino-Tibetan 458 种"
+  },
+  {
+    "id": "indo-european-454",
+    "value": "454",
+    "beats": [
+      "b004"
+    ],
+    "source": "Ethnologue 2024 语种数：Indo-European 454 种"
+  },
+  {
+    "id": "top5-4201",
+    "value": "4,201",
+    "beats": [
+      "b004"
+    ],
+    "source": "1,552 + 1,256 + 481 + 458 + 454 = 4,201（按 Ethnologue 2024 前五名求和）"
+  },
+  {
+    "id": "ie-speakers-32b",
+    "value": "32 亿",
+    "beats": [
+      "b005"
+    ],
+    "source": "印欧语系母语者约 32 亿（常见粗估）"
+  },
+  {
+    "id": "st-speakers-14b",
+    "value": "14 亿",
+    "beats": [
+      "b005"
+    ],
+    "source": "汉藏语系使用人口约 14 亿（常见粗估，主要来自普通话）"
+  },
+  {
+    "id": "jones-1786",
+    "value": "1786",
+    "beats": [
+      "b006",
+      "b007"
+    ],
+    "source": "Sir William Jones 1786-02-02 加尔各答亚洲学会第三次年度演讲"
+  },
+  {
+    "id": "wals-sample-1376",
+    "value": "1,376",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS Online v2020.6，特征 81A（Dryer 2013）Order of Subject, Object and Verb 的样本量"
+  },
+  {
+    "id": "wals-sov-564",
+    "value": "564",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：SOV 564 种"
+  },
+  {
+    "id": "wals-svo-488",
+    "value": "488",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：SVO 488 种"
+  },
+  {
+    "id": "wals-vso-95",
+    "value": "95",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：VSO 95 种"
+  },
+  {
+    "id": "wals-vos-25",
+    "value": "25",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：VOS 25 种"
+  },
+  {
+    "id": "wals-ovs-11",
+    "value": "11",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：OVS 11 种"
+  },
+  {
+    "id": "wals-osv-4",
+    "value": "4",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：OSV 4 种"
+  },
+  {
+    "id": "wals-none-189",
+    "value": "189",
+    "beats": [
+      "b023"
+    ],
+    "source": "WALS 81A（v2020.6）：无主导语序 189 种"
+  },
+  {
+    "id": "norman-1066",
+    "value": "1066",
+    "beats": [
+      "b027"
+    ],
+    "source": "诺曼征服 1066 年；此后约三百年法语是英国宫廷与上层的语言"
+  }
+]

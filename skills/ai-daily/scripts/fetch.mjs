@@ -15,7 +15,7 @@
 //     publishedAt (ISO 字符串 | null), summary (纯文本), meta }
 import {
   parseFeed, stripTags, decodeEntities, htmlToText, normalizeQuotes,
-  itemId, SUMMARY_CAP,
+  itemId, SUMMARY_CAP, fetchWithTimeout, fetchSources,
 } from '../../../packages/core/src/feed.ts'
 import { SOURCES, SOURCE_BY_ID } from './sources.mjs'
 
@@ -26,86 +26,59 @@ export {
 
 const UA = 'ai-daily/1.0 (+https://github.com/ai-daily)'
 
-/** 单信源超时：慢源拖住整批比缺一家更糟。 */
-const TIMEOUT_MS = 20_000
-
-/** 抓一批信源，返回 { items, sourceReports }。永不抛（除非参数非法）。 */
+/** 抓一批信源，返回 { items, sourceReports, since, now }。永不抛（除非参数非法）。 */
 export async function fetchAll(sources = SOURCES, opts = {}) {
-  const { windowHours = 48, now = Date.now(), fetcher = defaultFetch } = opts
+  const { windowHours = 48, now = Date.now(), fetcher = null } = opts
   const since = new Date(now - windowHours * 3600_000)
-  const results = await Promise.all(
-    sources.map((src) => fetchOne(src, { windowHours, now, fetcher })),
-  )
-  const items = []
-  const sourceReports = []
-  for (const r of results) {
-    items.push(...r.items)
-    sourceReports.push({
-      id: r.source.id,
-      name: r.source.name,
-      section: r.source.section,
-      lang: r.source.lang,
-      ok: r.ok,
-      count: r.ok ? r.items.length : null,   // 失败 → null，不是 0
-      error: r.ok ? null : r.error,
-    })
+
+  const adaptedFetcher = fetcher
+    ? async (url) => {
+        const res = await fetcher(url, { source: sources.find((s) => resolveUrl(s, { since: new Date(now - (s.windowHours ?? windowHours) * 3600_000), now }) === url) })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return { text: await res.text(), contentType: '' }
+      }
+    : (url) => fetchWithTimeout(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en,zh;q=0.8' } })
+
+  const { items, sources: rawReports } = await fetchSources(sources, {
+    windowHours,
+    now,
+    futureSkewMs: Number.POSITIVE_INFINITY,
+    allowUndated: true,
+    emptyIsError: false,
+    maxItemsPerSource: 0, // 窗内条目先按时间倒序截 maxItems，再拼无时间戳条目（见下）
+    fetcher: adaptedFetcher,
+    retries: 1,
+    retryDelayMs: 800,
+    resolveUrl: (src, cutoffSec) => resolveUrl(src, { since: new Date(cutoffSec * 1000), now }),
+    parseSource: (src, text) => (src.kind === 'rss' ? parseFeed(text) : parseJson(src.id, text)),
+    buildItem: (raw, src) => normalize(raw, src),
+    extraStatus: (src) => ({ section: src.section, lang: src.lang }),
+  })
+
+  const bySrc = new Map()
+  for (const it of items) {
+    if (!bySrc.has(it.sourceId)) bySrc.set(it.sourceId, [])
+    bySrc.get(it.sourceId).push(it)
   }
-  return { items, sourceReports, since: since.toISOString(), now: new Date(now).toISOString() }
-}
-
-/**
- * 抓一个信源（带一次重试）。
- *
- * 2026-12-05 周报实测：29 家信源里 3 家报「fetch failed」（Microsoft Research /
- * The Verge / SemiAnalysis），同一时刻手工 curl 是通的——瞬时网络失败，不是源站没了。
- * 不重试的代价是整期少三家，而版面上只会显示「失败」，读者看到的是残缺。
- * **只重试一次**：连试两次不收敛就是真坏了，继续重试只会把跑批拖长。
- */
-async function fetchOne(source, opts) {
-  const first = await fetchOneOnce(source, opts)
-  if (first.ok) return first
-  await new Promise((r) => setTimeout(r, 800))
-  return fetchOneOnce(source, opts)
-}
-
-/** 抓一个信源。失败返回 { ok:false, error }，不抛。 */
-async function fetchOneOnce(source, { windowHours, now, fetcher }) {
-  try {
-    // **每个信源可以有自己的时间窗**（source.windowHours，默认用全局的）。
-    // 原因：不同信源的更新节奏差一个数量级——
-    //   · arXiv 的公布有**一天延迟**（今天宣布的批次，updated 还停在昨天）
-    //   · HF Daily Papers 收录的是**若干天前**的论文（按 curated 列表发布）
-    //   · NVIDIA / Apple ML 一周才更一篇
-    // 拿同一个 36 小时窗去套所有源，arXiv 每天必然是 0 条——
-    // 「有信源但抓不到」和「今天真的没有」在产物里长得一样，那不行。
-    const srcWindow = source.windowHours ?? windowHours
-    const since = new Date(now - srcWindow * 3600_000)
-    const url = resolveUrl(source, { since, now })
-    const res = await fetcher(url, { source })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const text = await res.text()
-    const raw = source.kind === 'rss'
-      ? parseFeed(text)
-      : parseJson(source.id, text)
-    const items = raw
-      .map((r) => normalize(r, source))
-      .filter((x) => x !== null)
-    let inWindow = items.filter((x) => x.publishedAt !== null && new Date(x.publishedAt) >= since)
-    // **单源条数上限**（source.maxItems）：arXiv 一天上百篇，全收的话
-    // 「论文研究」一版就吃掉整份日报，其他版被挤掉。按最新在前截断。
-    // 这不是「相关性过滤」（那些进 filtered 留痕），是**编辑配额**——
-    // 所以截掉的条数不进 filtered 段，只在源台账里看得到该源取了多少。
-    if (source.maxItems && inWindow.length > source.maxItems) {
-      inWindow = [...inWindow]
-        .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-        .slice(0, source.maxItems)
+  const srcMap = new Map(sources.map((s) => [s.id, s]))
+  const finalItems = []
+  const sourceReports = rawReports.map((rep) => {
+    if (!rep.ok) {
+      return { id: rep.id, name: rep.name, section: rep.section, lang: rep.lang, ok: false, count: null, error: rep.error }
     }
-    // 无时间戳的条目不丢：它们单列进「无时间戳」，由上层决定要不要收。
-    const undated = items.filter((x) => x.publishedAt === null)
-    return { source, ok: true, items: [...inWindow, ...undated], error: null }
-  } catch (e) {
-    return { source, ok: false, items: [], error: errText(e) }
-  }
+    const src = srcMap.get(rep.id)
+    const list = bySrc.get(rep.id) ?? []
+    let dated = list.filter((x) => x.publishedAt !== null)
+    const undated = list.filter((x) => x.publishedAt === null)
+    if (src?.maxItems && dated.length > src.maxItems) {
+      dated = [...dated].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, src.maxItems)
+    }
+    const kept = [...dated, ...undated]
+    finalItems.push(...kept)
+    return { id: rep.id, name: rep.name, section: rep.section, lang: rep.lang, ok: true, count: kept.length, error: null }
+  })
+
+  return { items: finalItems, sourceReports, since: since.toISOString(), now: new Date(now).toISOString() }
 }
 
 /**
@@ -130,25 +103,6 @@ export function resolveUrl(source, opts = {}) {
     .replaceAll('{DATE}', todayStr)
     .replaceAll('{SINCE_UNIX}', String(Math.floor(since.getTime() / 1000)))
     .replaceAll('{MIN_STARS}', String(opts.minStars ?? 60))
-}
-
-/** 默认抓取器：带超时与自定义 UA。 */
-async function defaultFetch(url, { source }) {
-  const ac = new AbortController()
-  const timer = setTimeout(() => ac.abort(), TIMEOUT_MS)
-  try {
-    return await fetch(url, {
-      signal: ac.signal,
-      redirect: 'follow',
-      headers: {
-        'User-Agent': UA,
-        Accept: 'application/rss+xml, application/atom+xml, application/xml, application/json, text/xml, */*',
-        'Accept-Language': 'en,zh;q=0.8',
-      },
-    })
-  } finally {
-    clearTimeout(timer)
-  }
 }
 
 // ─────────────────────────────────────────────────────── JSON 适配器
@@ -237,12 +191,6 @@ export function normalize(raw, source) {
     summary: summary.length > SUMMARY_CAP ? summary.slice(0, SUMMARY_CAP) + '…' : summary,
     meta: raw.meta ?? {},
   }
-}
-
-function errText(e) {
-  if (!e) return 'unknown'
-  if (e.name === 'AbortError') return 'timeout'
-  return String(e.message ?? e)
 }
 
 export { SOURCE_BY_ID }

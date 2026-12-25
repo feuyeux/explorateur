@@ -18,7 +18,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { audit_charset } from '../../packages/poster/src/index.ts'
+import {
+  VOWELS, KANA_VOWEL, escHtml as esc, scriptWordHtml as wordHtml, convergeFonts,
+} from '../_shared/glyphs.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
@@ -35,52 +37,6 @@ const ART_SRC = join(USINE, 'examples', 'fruitnames', 'art')
 
 if (!EPISODE) { console.error('usage: build_episode.mjs --episode <N> --out <dir> [--fused a,b]'); process.exit(2) }
 
-// ---------------------------------------------------------------- 分词规则（与 foodnames 版逐字一致）
-const VOWELS = {
-  latin: 'aeiouyáàâäéèêëíìîïóòôöúùûüýÿæœāēīōū',
-  cyrillic: 'аеёиоуыэюяАЕЁИОУЫЭЮЯ',
-  greek: 'αεηιουωάέήίόύώΑΕΗΙΟΥΩ',
-}
-const KANA_VOWEL = 'あいうえおアイウエオゐゑ'
-const AR_VOWEL = 'اويىء'
-const HE_VOWEL = 'אהעוי'
-const DEVA_MATRA = /[ऺ-ॏ॑-ॗॢॣ]/u
-
-function runs(word, vowelSet) {
-  const out = []
-  for (const ch of word) {
-    const cls = vowelSet.includes(ch) ? 'v' : 'c'
-    const last = out[out.length - 1]
-    if (last && last.cls === cls) last.text += ch
-    else out.push({ cls, text: ch })
-  }
-  return out
-}
-function kanaRuns(word) {
-  const out = []
-  for (const ch of word) {
-    const cls = ch === 'ー' ? 'n' : KANA_VOWEL.includes(ch) ? 'v' : /[ぁ-ゖァ-ヺ]/.test(ch) ? 'cv' : null
-    const last = out[out.length - 1]
-    if (cls !== null && last && last.cls === cls) last.text += ch
-    else out.push({ cls, text: ch })
-  }
-  return out
-}
-function overlayRuns(word, isVowelCarrier) {
-  const top = []
-  for (const ch of word) {
-    const cls = isVowelCarrier(ch) ? 't' : 'c'
-    const last = top[top.length - 1]
-    if (last && last.cls === cls) last.text += ch
-    else top.push({ cls, text: ch })
-  }
-  return top
-}
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-function spans(segs) {
-  return segs.map((s) => (s.cls === null ? esc(s.text) : `<span class="${s.cls}">${esc(s.text)}</span>`)).join('')
-}
-
 /** 注音符号着色：声母蓝、韵母红、调号灰。 */
 const ZH_INITIAL = 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ'
 const ZH_FINAL = 'ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ'
@@ -89,37 +45,6 @@ function zhuyinHtml(syl) {
     const cls = ZH_INITIAL.includes(ch) ? 'c' : ZH_FINAL.includes(ch) ? 'v' : 'n'
     return `<span class="${cls}">${esc(ch)}</span>`
   }).join('')
-}
-
-/** 一格里的「一个词」HTML（海报与视频共用；foodnames 的 wordHtml 的 4 词版）。 */
-function wordHtml(script, t, { koFused = new Set() } = {}) {
-  switch (script) {
-    case 'sc': return `<span class="zi"><span class="hz">${esc(t)}</span></span>`
-    case 'kr': {
-      return [...t]
-        .map((s) => (koFused.has(s)
-          ? `<span class="ksyl cv">${esc(s)}</span>`
-          : `<span class="ksyl k${s.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}">${esc(s)}</span>`))
-        .join('')
-    }
-    case 'ar': {
-      const top = overlayRuns(t, (c) => AR_VOWEL.includes(c))
-      return `<span class="stack f-ar" dir="rtl"><span class="lay" dir="rtl" aria-hidden="true" style="color:var(--vowel)">${esc(t)}</span><span class="top" dir="rtl">${spans(top)}</span></span>`
-    }
-    case 'he': {
-      const top = overlayRuns(t, (c) => HE_VOWEL.includes(c))
-      return `<span class="stack f-he" dir="rtl"><span class="lay v" dir="rtl" aria-hidden="true">${esc(t)}</span><span class="top" dir="rtl">${spans(top)}</span></span>`
-    }
-    case 'deva': {
-      const top = overlayRuns(t, (c) => DEVA_MATRA.test(c))
-      return `<span class="stack f-deva"><span class="lay v" aria-hidden="true">${esc(t)}</span><span class="top">${spans(top)}</span></span>`
-    }
-    case 'jp': return spans(kanaRuns(t))
-    case 'latin': return spans(runs(t, VOWELS.latin))
-    case 'cyrillic': return spans(runs(t, VOWELS.cyrillic))
-    case 'greek': return spans(runs(t, VOWELS.greek))
-    default: return esc(t)
-  }
 }
 function wordBoxClass(script) {
   return { sc: 'f-sc', jp: 'f-jp', kr: 'f-kr' }[script] ?? ''
@@ -504,25 +429,6 @@ const GOOGLE = {
 }
 const fontsPath = join(OUT, 'fonts.json')
 const spec = Object.keys(FAMILY_CLASSES).map((family) => ({ family, google: GOOGLE[family], text: '', classes: FAMILY_CLASSES[family] }))
-writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-
-for (const src of [join(OUT, 'poster_src.html'), join(OUT, 'video_src.html'), join(OUT, 'cover_src.html')]) {
-  for (let round = 0; round < 12; round++) {
-    const [missing] = audit_charset.check(src, fontsPath)
-    if (missing.length === 0) break
-    for (const { fam, ch } of missing) {
-      const e = spec.find((x) => x.family === fam)
-      if (e && !e.text.includes(ch)) e.text += ch
-    }
-    writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-  }
-  const [missing, counts] = audit_charset.check(src, fontsPath)
-  if (missing.length > 0) {
-    console.error(`字体子集未收敛：${src}`)
-    for (const m of missing.slice(0, 20)) console.error(`  ${m.fam}: '${m.ch}' ${m.code}`)
-    process.exit(1)
-  }
-  console.log(`${src.split(/[\\/]/).pop()}：子集收敛 ${JSON.stringify(counts)}`)
-}
+convergeFonts([join(OUT, 'poster_src.html'), join(OUT, 'video_src.html'), join(OUT, 'cover_src.html')], fontsPath, spec, { maxRounds: 12 })
 
 console.log(`built ep${EPISODE} ${ep.slug} → ${OUT}`)

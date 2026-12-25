@@ -1,0 +1,88 @@
+[
+  {
+    "id": "b066", "chapter": 8, "template": "hero", "hold": 0.55, "kicker": "MoE",
+    "say": "MoE 这一块反而高度收敛：细粒度路由专家加共享专家几乎成了标配，差异只剩数字。",
+    "caption": "MoE 已高度收敛：细粒度专家 + 共享专家几乎标配。",
+    "source": "MoE 00:32:08–00:32:21",
+    "data": {
+      "big": "MoE 已经高度收敛", "size": 98, "color": "yellow",
+      "title": "细粒度路由专家 + 共享专家，几乎标配",
+      "sub": "差异只剩数字：激活比例 3%–6%"
+    }
+  },
+  {
+    "id": "b067", "chapter": 8, "template": "table", "hold": 0.6, "kicker": "参数：只是数字不同",
+    "say": "各家调的只是数字：千问 512 个专家激活 10 个，V4 Pro 384 激活 6 个，GLM-5 256 激活 8 个，Kimi K3 896 激活 16 个。",
+    "caption": "Qwen 512→10，V4 Pro 384→6，GLM-5 256→8，Kimi K3 896→16。",
+    "source": "MoE 00:32:21–00:32:45",
+    "data": {
+      "cols": ["模型", "路由专家（总 → 激活）", "激活参数 / 总参数"],
+      "rows": [
+        ["Qwen 3.5", "512 → 10", "17B / 397B · 4.3%"],
+        ["DeepSeek V4 Pro", "384 → 6", "49B / 1.6T · 3.1%"],
+        ["GLM-5", "256 → 8", "5.4%"],
+        ["Kimi K3", "896 → 16", "3.7%"]
+      ],
+      "note": "激活比例基本上都落在 3%–6% 之间"
+    }
+  },
+  {
+    "id": "b068", "chapter": 8, "template": "bullets", "hold": 0.6, "kicker": "新变化 ①",
+    "say": "今年有三个新变化。第一是 Kimi K3 的 Latent MoE：先把 token 投到一半宽度的潜空间，再进专家，省通信也省显存。",
+    "caption": "Latent MoE：先投到半宽潜空间再进专家，省通信省显存。",
+    "source": "MoE 00:32:45–00:33:00",
+    "data": {
+      "title": "新变化 ① Latent MoE（Kimi K3）",
+      "items": [
+        { "tag": "做法", "text": "先把 token project 到一半 model dim 的 latent space，再进 expert", "color": "purple" },
+        { "tag": "收益", "text": "省通信、省显存", "color": "green" }
+      ]
+    }
+  },
+  {
+    "id": "b069", "chapter": 8, "template": "stats", "hold": 0.6, "kicker": "新变化 ② 查表式记忆",
+    "say": "第二是查表式记忆参数：V4.1 Flash 在 552B 主干之外挂了 196B 的 N-gram 参数；千问 3.2 Flash Next 也有 51B 的 N-gram embedding。",
+    "caption": "查表式记忆：V4.1 Flash 552B + 196B；Qwen 3.2 Flash Next 51B。",
+    "source": "MoE 00:32:59–00:33:18",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "552B", "label": "V4.1 Flash 主干", "color": "orange" },
+        { "value": "196B", "label": "N-gram 参数", "sub": "挂在主干之外", "color": "yellow" },
+        { "value": "51B", "label": "Qwen 3.2 Flash Next N-gram embedding", "color": "blue" }
+      ],
+      "note": "查表用，不参与每个 token 的大矩阵乘"
+    }
+  },
+  {
+    "id": "b070", "chapter": 8, "template": "bullets", "hold": 0.65, "kicker": "新变化 ③ 稳稀疏",
+    "say": "第三是给 3% 到 6% 的稀疏加保险：V4 把 SwiGLU 截断在正负 10，Kimi 用 siGLU 和自研负载均衡，Beam 的路由干脆用 FP32。",
+    "caption": "稳稀疏：V4 截断 ±10；Kimi siGLU；Beam 路由用 FP32。",
+    "source": "MoE 00:33:18–00:33:50",
+    "data": {
+      "title": "新变化 ③ 给极稀疏加保险",
+      "items": [
+        { "tag": "V4", "text": "SwiGLU 截断 ±10（原理还没完全搞懂）", "color": "orange" },
+        { "tag": "Kimi K3", "text": "siGLU + 自研 load balancing", "color": "purple" },
+        { "tag": "Beam", "text": "路由用 FP32：极小的舍入误差都会换掉选中的专家", "color": "blue" }
+      ],
+      "note": "3%–6% 的极稀疏 MoE，需要额外的保险才能稳住"
+    }
+  },
+  {
+    "id": "b071", "chapter": 8, "template": "bullets", "hold": 0.65, "kicker": "残差重设计",
+    "say": "还有个小趋势：残差连接被重新设计——V4 的 mHC、Kimi 的 attention residual、Beam 按根号 K 缩放。MTP、Muon、原生百万上下文基本人人都有。",
+    "caption": "残差重设计：V4 mHC、Kimi attention residual、Beam 按 1/√K 缩放。",
+    "source": "MoE 00:33:50–00:34:28",
+    "data": {
+      "title": "残差连接被重新设计",
+      "items": [
+        { "tag": "DeepSeek V4", "text": "mHC", "color": "orange" },
+        { "tag": "Kimi K3", "text": "attention residuals", "color": "purple" },
+        { "tag": "Beam", "text": "residual 按 1/√K 缩放", "color": "blue" },
+        { "tag": "Ergo", "text": "逐维 gate", "color": "green" }
+      ],
+      "note": "MTP、Muon、原生 1M —— 基本人人都有"
+    }
+  }
+]

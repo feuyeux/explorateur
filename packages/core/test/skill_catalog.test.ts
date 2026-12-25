@@ -15,14 +15,14 @@ describe('技能卡片与用途检索', () => {
     const card = parseSkill('\uFEFF' + source.replaceAll('\n', '\r\n'), name)
     expect(card).toEqual(cards.find(c => c.name === name))
     expect(card.acceptance).toContain('双向编号')
-    expect(card.boundary).toContain('phrase-series')
+    expect(card.boundary).toContain('multilingual-series')
     for (const row of cards) expect(names(row.example)).toContain(row.name)
   })
 
   it('只匹配正向任务，全部关键词均需命中', () => {
     expect(names('语法')).toEqual([name])
     expect(names('ＧＲＡＭＭＡＲ tense')).toEqual([name])
-    expect(names('跟读 短语')).toEqual(['phrase-series'])
+    expect(names('跟读 短语')).toEqual(['multilingual-series'])
     expect(names('ai 周报')).toEqual(['ai-daily'])
     expect(names('AI日报')).toEqual(['ai-daily'])
     expect(names('实际投稿')).toEqual([])

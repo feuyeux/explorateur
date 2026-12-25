@@ -46,7 +46,7 @@
 
 ## 截图后的哨兵
 
-1. 立刻跑含墨扫描（`assets/template/ink-scan.mjs`）。阈值 0.2%，暖纸空页 0%
+1. 立刻跑含墨扫描（`pnpm exec feuille music scan-ink <video.mp4>`）。阈值 0.2%，暖纸空页 0%
    必 FAIL。
 2. 同场景不同 state 的 PNG 字节数如果完全相等，先怀疑 TDZ/空纸
    （traps §5），再用含墨扫描确认。

@@ -35,8 +35,9 @@ description: >
 
 清单组装**没有 CLI 叶子**——`core.manifest.buildManifest` 吃的是带闭包的
 plans 契约（video / cover 是函数不是路径），只能从项目脚本组装：参考
-`assets/example/plans.py`（组装 plans → `buildManifest` 落盘），再用本 skill 的
-`feuille publish check-plan` 做零流量自检（promoted from scripts/check_plan.py）。
+`assets/example/plans.example.mjs`（组装 plans → `buildManifest` 落盘，并可用
+`core.manifest.parseH2Copy` 直接消费 `publish/*.md`），再用本 skill 的
+`feuille publish check-plan` 做零流量自检。
 
 ## 边界
 
@@ -247,4 +248,4 @@ B站有独立的**标签**字段（`input[placeholder="按回车键Enter创建�
 - `docs/reference.md` §5 — 平台硬限制、铁律、逐段判据
 - `docs/record.md` §4 — 各平台实测踩坑与**已排除的嫌疑**
 - **@feuille/publish** — 发布器本体
-- `assets/example/plans.py` / `go_douyin.py` — 历史数据与流程示例，见该目录 `README.md`
+- `assets/example/plans.example.mjs` — 现行可运行的清单组装示例（调用 `@feuille/core` `manifest.buildManifest` + `manifest.parseH2Copy`），见该目录 `README.md`

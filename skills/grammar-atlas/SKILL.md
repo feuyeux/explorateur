@@ -2,7 +2,7 @@
 name: grammar-atlas
 description: >
   时态、体貌与语法对照，逐词或逐语素对齐中文意译，生成离线交互 HTML 图谱。Grammar atlas, grammatical tense, aspect and interlinear gloss.
-  Not for 静态海报（one-page-poster）、短语系列视频（phrase-series）或场景剧本（lesson-scene）。
+  Not for 静态海报（one-page-poster）、多语种系列视频（multilingual-series）或场景剧本（lesson-scene）。
 ---
 
 # 交互语法图谱
@@ -37,7 +37,7 @@ pnpm exec feuille grammar render skills/grammar-atlas/assets/example/progressive
 ## 边界
 
 - 一页纸静态排版交给 `one-page-poster`，单词环形图交给 `vocab-infographic`。
-- 逐句跟读系列交给 `phrase-series`，场景课件交给 `lesson-scene`。
+- 逐句/分集多语种跟读系列交给 `multilingual-series`，场景课件交给 `lesson-scene`。
 - 兼容 grammatical-tense 中的对比剧场数据。只读 JSON，不执行外部脚本，不联网获取例句，不合成音视频。
 
 ## 代码归属

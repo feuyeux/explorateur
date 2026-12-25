@@ -22,7 +22,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { audit_charset } from '../../packages/poster/src/index.ts'
+import {
+  VOWELS, KANA_VOWEL, AR_VOWEL, HE_VOWEL, DEVA_MATRA,
+  escHtml as esc, runs, kanaRuns, overlayRuns, spans, scriptWordHtml, convergeFonts,
+} from '../_shared/glyphs.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -35,115 +38,20 @@ const DATA = resolve(arg('data'))
 const OUT = resolve(arg('out'))
 const TMPL = join(here, 'templates')
 
-// ---------------------------------------------------------------- 分词规则
-const VOWELS = {
-  latin: 'aeiouyáàâäéèêëíìîïóòôöúùûüýÿæœāēīōū',
-  cyrillic: 'аеёиоуыэюяАЕЁИОУЫЭЮЯ',
-  greek: 'αεηιουωάέήίόύώΑΕΗΙΟΥΩ',
-}
-const KANA_VOWEL = 'あいうえおアイウエオゐゑ'
-const AR_VOWEL = 'اويىء'
-const HE_VOWEL = 'אהעוי'
-const DEVA_MATRA = /[ऺ-ॏ॑-ॗॢॣ]/u
-
-/** 拉丁/西里尔/希腊：元音连成一段 (.v)，辅音连成一段 (.c)。 */
-function runs(word, vowelSet) {
-  const out = []
-  for (const ch of word) {
-    const isV = vowelSet.includes(ch)
-    const cls = isV ? 'v' : 'c'
-    const last = out[out.length - 1]
-    if (last && last.cls === cls) last.text += ch
-    else out.push({ cls, text: ch })
-  }
-  return out
-}
-
-/** 假名：纯元音 .v；带声母 .cv；长音符 ー .n（不发音符号）。 */
-function kanaRuns(word) {
-  const out = []
-  for (const ch of word) {
-    const cls = ch === 'ー' ? 'n' : KANA_VOWEL.includes(ch) ? 'v' : /[ぁ-ゖァ-ヺ]/.test(ch) ? 'cv' : null
-    const last = out[out.length - 1]
-    if (cls !== null && last && last.cls === cls) last.text += ch
-    else out.push({ cls, text: ch })
-  }
-  return out
-}
-
-/** 两行叠印的「下层元音色 + 上层辅音蓝/元音透明」：返回 {lay, top}。 */
-function overlayRuns(word, isVowelCarrier) {
-  const top = []
-  for (const ch of word) {
-    const cls = isVowelCarrier(ch) ? 't' : 'c'
-    const last = top[top.length - 1]
-    if (last && last.cls === cls) last.text += ch
-    else top.push({ cls, text: ch })
-  }
-  return top
-}
-
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-function spans(segs) {
-  return segs.map((s) => (s.cls === null ? esc(s.text) : `<span class="${s.cls}">${esc(s.text)}</span>`)).join('')
-}
-
 // ---------------------------------------------------------------- 各语种的词形 HTML
 /** 一格的「词」HTML（海报与视频共用同一份构造）。 */
 function wordHtml(w, { inline, text, wordHtmlOk = true, koPatches = true } = {}) {
   const natural = inline ? (w.inline ?? w.word) : w.word
   const t = text ?? natural
   if (wordHtmlOk && t === natural && w.word_html) return w.word_html // 逃生口：自动规则覆盖不到的（如日语汉字词）
-  switch (w.script) {
-    case 'sc': {
-      // 汉字逐字成列，注音在本字列里（只有整词对得上时才有注音）
-      if (t === natural) {
-        const chars = w.zhuyin ?? []
-        return chars.map(([hz, annot]) => {
-          const a = annot ? `<span class="annot">${annot}</span>` : ''
-          return `<span class="zi"><span class="hz">${esc(hz)}</span>${a}</span>`
-        }).join('')
-      }
-      return `<span class="zi"><span class="hz">${esc(t)}</span></span>`
-    }
-    case 'ko':
-    case 'kr': {
-      const fused = new Set(w.ko_fused_syllables ?? [])
-      // 补丁 `.k####` 用的是**百分比**定位（background-position / background-size
-      // 全是 %，量的是 advance × line-height 的比例），测量页自己写明
-      // 「任意 font-size 可迁移」——所以视频把词拟合到别的字号（D2）后补丁照样对位。
-      //
-      // ⚠️ 2026-10-21 实测更正：先前这里写着「补丁是按海报字号实测的像素，视频一律走
-      // `.cv`」。那是**错的**（补丁是百分比），而且代价很实：① 注入 video_src.html 的
-      // `.k####` 规则变成「无人穿戴的孤儿规则」，`poster audit-charset` 当场红，
-      // 整条产线在第 12 步停住；② 韩语丢掉页脚图例承诺的元音/辅音分色。
-      // 前提一改，结论就反过来：视频继续用实测补丁，`.cv` 只留给**融合音节**
-      // （数据里显式声明的 ko_fused_syllables）——那才是没有补丁可用的场合。
-      return [...t]
-        .map((s) => (!koPatches || fused.has(s)
-          ? `<span class="ksyl cv">${esc(s)}</span>`
-          : `<span class="ksyl k${s.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}">${esc(s)}</span>`))
-        .join('')
-    }
-    case 'ar': {
-      const top = overlayRuns(t, (c) => AR_VOWEL.includes(c))
-      return `<span class="stack f-ar" dir="rtl"><span class="lay" dir="rtl" aria-hidden="true" style="color:var(--vowel)">${esc(t)}</span><span class="top" dir="rtl">${spans(top)}</span></span>`
-    }
-    case 'he': {
-      const top = overlayRuns(t, (c) => HE_VOWEL.includes(c))
-      return `<span class="stack f-he" dir="rtl"><span class="lay v" dir="rtl" aria-hidden="true">${esc(t)}</span><span class="top" dir="rtl">${spans(top)}</span></span>`
-    }
-    case 'deva': {
-      const top = overlayRuns(t, (c) => DEVA_MATRA.test(c))
-      return `<span class="stack f-deva"><span class="lay v" aria-hidden="true">${esc(t)}</span><span class="top">${spans(top)}</span></span>`
-    }
-    case 'jp': return spans(kanaRuns(t))
-    case 'latin': return spans(runs(t, VOWELS.latin))
-    case 'cyrillic': return spans(runs(t, VOWELS.cyrillic))
-    case 'greek': return spans(runs(t, VOWELS.greek))
-    default: return esc(t)
+  if (w.script === 'sc' && t === natural) {
+    const chars = w.zhuyin ?? []
+    return chars.map(([hz, annot]) => {
+      const a = annot ? `<span class="annot">${annot}</span>` : ''
+      return `<span class="zi"><span class="hz">${esc(hz)}</span>${a}</span>`
+    }).join('')
   }
+  return scriptWordHtml(w.script, t, { koPatches, koFused: new Set(w.ko_fused_syllables ?? []) })
 }
 
 /** 一格的词外框 class：汉字格用 .f-sc，RTL 用 .f-ar/.f-he，其余继承西文栈。 */
@@ -440,33 +348,12 @@ writeFileSync(videoPath, videoHtml, 'utf8')
 writeFileSync(join(OUT, 'voices.json'), JSON.stringify(voices, null, 1) + '\n', 'utf8')
 writeFileSync(join(OUT, 'episode.json'), JSON.stringify(data, null, 1) + '\n', 'utf8')
 
-// 字体子集：先用空 text 建清单，让 audit-charset（家族栈口径）报缺字，补进去直到收敛。
-// 收敛 = 页面里每个归属到该 family 的字符都在它的子集名单里。
 const spec = Object.keys(FAMILY_CLASSES).map((family) => ({
   family,
   google: GOOGLE[family],
   text: '',
   classes: FAMILY_CLASSES[family],
 }))
-writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-
-for (const src of [posterPath, videoPath]) {
-  for (let round = 0; round < 12; round++) {
-    const [missing] = audit_charset.check(src, fontsPath)
-    if (missing.length === 0) break
-    for (const { fam, ch } of missing) {
-      const e = spec.find((x) => x.family === fam)
-      if (e && !e.text.includes(ch)) e.text += ch
-    }
-    writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-  }
-  const [missing, counts] = audit_charset.check(src, fontsPath)
-  if (missing.length > 0) {
-    console.error(`字体子集未收敛：${src}`)
-    for (const m of missing.slice(0, 20)) console.error(`  ${m.fam}: '${m.ch}' ${m.code}`)
-    process.exit(1)
-  }
-  console.log(`${src.split(/[\\/]/).pop()}：子集收敛 ${JSON.stringify(counts)}`)
-}
+convergeFonts([posterPath, videoPath], fontsPath, spec, { maxRounds: 12 })
 
 console.log(`built ep${data.episode} ${data.slug} → ${OUT}`)

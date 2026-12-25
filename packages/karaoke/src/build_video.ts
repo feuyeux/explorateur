@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url'
 
 import sharp from 'sharp'
 
-import { FeuilleError, audio, platform, snapToGrid } from '@feuille/core'
+import { FeuilleError, audio, platform, snapToGrid, whiteRatio } from '@feuille/core'
 
 const FPS = 30
 
@@ -55,17 +55,6 @@ function sh(args: Array<string | number>, timeout?: number): { stdout: string } 
  * 这里保留同名导出，避免既有调用点改动。 */
 export function d30(d: number): number {
   return snapToGrid(d, FPS)
-}
-
-/** 近纯白像素占比（min(R,G,B) >= 250；PIL getdata 口径的 sharp 对应）。 */
-async function whiteRatio(png: string, w: number, h: number): Promise<number> {
-  const { data } = await sharp(png).removeAlpha().resize(w, h).raw()
-    .toBuffer({ resolveWithObject: true })
-  let white = 0
-  for (let i = 0; i < data.length; i += 3) {
-    if (data[i]! >= 250 && data[i + 1]! >= 250 && data[i + 2]! >= 250) white++
-  }
-  return white / (w * h)
 }
 
 /** headless 截图——参数组与 library 的 textlayer.shotArgs 同源。

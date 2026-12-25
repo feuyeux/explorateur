@@ -1,0 +1,11 @@
+[
+  { "id": "emacs-vi-1976", "value": "1976", "beats": ["a004", "a005", "a033"], "source": "Emacs 与 vi 诞生于 1976 年" },
+  { "id": "turbo-pascal-1983", "value": "1983", "beats": ["a005", "a006"], "source": "Turbo Pascal 发布，1983 年（Borland）" },
+  { "id": "vs-1997", "value": "1997", "beats": ["a005", "a006"], "source": "Visual Studio 1.0 发布，1997 年" },
+  { "id": "idea-2001", "value": "2001", "beats": ["a005", "a006"], "source": "IntelliJ IDEA 首个版本，2001 年" },
+  { "id": "lsp-2016", "value": "2016", "beats": ["a010"], "source": "Language Server Protocol 于 2016 年提出" },
+  { "id": "copilot-2021", "value": "2021", "beats": ["a016"], "source": "GitHub Copilot 技术预览，2021 年" },
+  { "id": "chatgpt-2022", "value": "2022", "beats": ["a016"], "source": "ChatGPT 发布，2022 年" },
+  { "id": "mcp-2024", "value": "2024", "beats": ["a024", "a026"], "source": "Model Context Protocol 于 2024 年 11 月开源" },
+  { "id": "terminal-agent-2025", "value": "2025", "beats": ["a019", "a030", "a033"], "source": "Claude Code、Codex CLI、Gemini CLI 等终端编程 Agent 于 2025 年出现" }
+]

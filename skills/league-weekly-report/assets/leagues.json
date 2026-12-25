@@ -16,7 +16,6 @@
     "discovery_gap = **这个赛事在本环境发现不了一条完整赛程**的事实记录（例如欧联列表接口返回空数组）——",
     "  写下来是为了让脚本如实报缺口，不假装能列全；",
     "club_site_fallback = 联赛官方站答不出赛程时，俱乐部官网赛程面的兜底写法（字段落在 teams.json 的 club_site）。",
-    "standings = 该联赛的**积分榜**适配器（第 6 页与各队页的名次条用它）：official = 是不是官方站；degraded = 有没有降级到非官方源（法甲是）；form = 页面形态（markdown_table / flat_sequence），形态不同解析器就不同，不许套同一套。",
     "standings = 该联赛的**积分榜**适配器（第 6 页与各队页的名次条用它）：official = 是不是官方站；degraded = 有没有降级到非官方源（法甲是）；form = 页面形态（markdown_table / flat_sequence），形态不同解析器就不同，不许套同一套。"
   ],
   "leagues": {

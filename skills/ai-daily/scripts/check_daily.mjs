@@ -28,27 +28,13 @@ import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync } from 'node
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
+import { decodeEntities } from '../../../packages/core/src/feed.ts'
+import { extractLinks as linksOf, isMainModule } from '../../../packages/core/src/html.ts'
 import { renderIndex, renderSection, esc } from './render.mjs'
-import { decodeEntities } from './fetch.mjs'
 import { SECTIONS } from './sources.mjs'
 import { metaPerspective } from './content.mjs'
 
 const PLACEHOLDERS = ['待补', 'TODO', 'FIXME', 'Lorem ipsum', 'undefined', 'NaN', '[object Object]']
-
-/**
- * 抽页面里的链接（href="..."）。
- *
- * **必须解码实体**：页面里的链接经 `esc()` 转义（`&` → `&amp;`），台账里存的是
- * 原串（`&`）。不解码就比对，两边永远对不上——实测 infoq 的带 utm 参数的链接
- * 全部误判成「台账外链接」且「条目不漏」。
- */
-function linksOf(html) {
-  const out = []
-  const re = /href="([^"]+)"/g
-  let m
-  while ((m = re.exec(html)) !== null) out.push(decodeEntities(m[1]))
-  return out
-}
 
 /**
  * 门禁主体。返回 { ok, total, failed, lines }。
@@ -549,8 +535,6 @@ export function selftest() {
   // 判据要是把这些也判成信源视角，就是把好数据扔了（门禁变红 → 产线停摆）。
   {
     const d = join(root, 'meta-no-false-positive')
-    const { report: r2, sections: s2 } = makeGoodFixture()
-    // 给夹具条目换上「含 介绍/聚焦/讨论 但主语是公司或事件」的正经摘要
     const legit = [
       'OpenAI 介绍了新一代推理模型，重点提升长上下文表现。',
       'Anthropic 发布 Claude 新版，聚焦编码任务的稳定性。',
@@ -558,16 +542,19 @@ export function selftest() {
       // 「标题为」出现在句中时是在讲事实，不该被判成议程描述。
       'Anthropic 发布新模型，标题为 Claude Opus，正文讨论了长上下文表现。',
     ]
-    s2[0].items[0].summaryZh = legit[0]
-    s2[1].items[0].summaryZh = legit[1]
-    s2[1].items[0].title = 'Paper about sparse attention'
-    s2[1].items[0].zhTitle = '稀疏注意力论文'
-    s2[1].items[0].summaryZh = legit[2]
-    writeFixture(d, r2, s2)
-    const r = checkDaily(d)
-    lines.push(`[${r.ok ? 'PASS' : 'FAIL'}] 不该误报：正经摘要（主语是公司/产品/事件）不被判成信源视角`)
-    if (!r.ok) {
-      for (const x of r.rows.filter((z) => !z.ok).slice(0, 3)) lines.push(`      ↳ 误报：${x.name} — ${x.detail}`)
+    const legitFails = []
+    for (let li = 0; li < legit.length; li++) {
+      const subDir = join(d, `case-${li}`)
+      const { report: r2, sections: s2 } = makeGoodFixture()
+      s2[0].items[0].summaryZh = legit[li]
+      writeFixture(subDir, r2, s2)
+      const r = checkDaily(subDir)
+      if (!r.ok) legitFails.push(`#${li}: ${r.rows.filter((z) => !z.ok).map((z) => z.name).join(',')}`)
+    }
+    const okLegit = legitFails.length === 0
+    lines.push(`[${okLegit ? 'PASS' : 'FAIL'}] 不该误报：正经摘要（主语是公司/产品/事件，共 ${legit.length} 例）不被判成信源视角`)
+    if (!okLegit) {
+      for (const f of legitFails) lines.push(`      ↳ 误报：${f}`)
     }
   }
 
@@ -577,7 +564,7 @@ export function selftest() {
 }
 
 // 直接跑本文件时执行反向验证。
-if (process.argv[1] && process.argv[1].endsWith('check_daily.mjs')) {
+if (isMainModule(import.meta.url)) {
   const r = selftest()
   for (const l of r.lines) console.log(l)
   console.log(`\n${r.passed}/${r.total} 通过`)

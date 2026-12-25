@@ -1,4 +1,4 @@
-# assets/template — 状态帧、装配契约与两个机检脚本
+# assets/template — 状态帧、装配契约与账本校验脚本
 
 这里的东西是**可复制的骨架**，不是某个项目的成品。复制后只改 DATA、几何与
 项目配置；脚本顺序、旗标、判据不要重写（每一条都对应
@@ -30,8 +30,7 @@ URL 参数：
 
 装配契约模板：`scenes[]` 的几何/时间、`audio.tracks[]` 的 offset + gain
 envelope、ducking、响度目标、含墨阈值、credit 不动点。`feuille karaoke build`
-的固定增益 `amix` 表达不了这份契约，builder 要自己实现（或等 `@feuille/music`
-归流）。
+的固定增益 `amix` 表达不了这份契约，装配直接走 `pnpm exec feuille music build`（`@feuille/music`）。
 
 ## sources.json / facts.json
 
@@ -44,24 +43,19 @@ envelope、ducking、响度目标、含墨阈值、credit 不动点。`feuille k
 
 两份都是模板，`{{…}}` 是占位符。交付前必须替换并跑校验器。
 
-## ink-scan.mjs — 含墨扫描
+## 含墨扫描（已归流至 `feuille music scan-ink`）
 
 本产线的验收判据。**不要用 `feuille karaoke scan-blank`**：它判
 `min(R,G,B) >= 250`，暖纸 `#f7f2e6` 的最小通道是 230，对空纸完全盲。
 
-```bash
-# 扫描成片（1fps 采样；任一层低于 0.2% 含墨即退出 1）
-node ink-scan.mjs <video.mp4> [more.mp4 …] \
-  --ffmpeg <ffmpeg 绝对路径> --ffprobe <ffprobe 绝对路径> \
-  [--fps 1] [--gray 200] [--min-pct 0.2] [--json]
+原独立脚本 `ink-scan.mjs` 已归流为 `@feuille/music` 的 `scan_ink` 并删除重复副本，统一从仓库根调用：
 
-# 反向自测：暖纸空页必须 FAIL、0.46% 墨量的标题卡必须 PASS
-node ink-scan.mjs --self-test \
-  --ffmpeg <ffmpeg 绝对路径> --ffprobe <ffprobe 绝对路径>
+```bash
+# 扫描成片（1fps 采样；任一帧低于 0.2% 含墨即退出 1）
+pnpm exec feuille music scan-ink <video.mp4> [--fps 1] [--gray 200] [--min-pct 0.2] [--json]
 ```
 
-两个可执行文件路径必须显式给（不写死可执行名，不走 PATH 兜底）。在本仓里
-用 `@feuille/core` 的 `platform.ffmpeg()` / `platform.ffprobe()` 解析后传入。
+反向自测（暖纸空页必须 FAIL、0.46% 墨量的标题卡必须 PASS）已挂入 `packages/music/test/` 并随 `pnpm verify` 自动执行。
 
 ## validate-facts.mjs — 事实/许可账本校验
 

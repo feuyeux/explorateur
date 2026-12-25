@@ -1,7 +1,5 @@
+import { escapeHtml as escape } from '../html.js'
 import { roles, type Atlas, type Token } from './schema.js'
-
-const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-  .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 function tokenHtml(t: Token): string {
   if (t.role === 'punct') return escape(t.text)

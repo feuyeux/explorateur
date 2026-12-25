@@ -1,0 +1,80 @@
+[
+  {
+    "id": "b054", "chapter": 5, "template": "blockGrid", "hold": 0.6, "kicker": "MiniMax M3 · MSA",
+    "say": "MiniMax M3 走的是 block 粒度的稀疏：index 给每个 KV block 打分，每个 GQA 组独立挑 Top-K 块。",
+    "caption": "MSA：index 给 KV block 打分，每个 GQA 组独立挑 Top-K。",
+    "source": "MiniMax 00:27:06–00:27:40",
+    "data": {
+      "cols": 16, "cellW": 62, "cellH": 40, "gap": 8,
+      "topNote": "index 给每个 KV block 打分 → 每个 GQA 组独立挑 Top-K",
+      "rows": [
+        { "label": "GQA 组 1", "picks": [2, 4, 9, 12, 15], "color": "orange" },
+        { "label": "GQA 组 2", "picks": [1, 5, 9, 13], "color": "green" },
+        { "label": "GQA 组 3", "picks": [0, 3, 9, 11], "color": "blue" },
+        { "label": "GQA 组 4", "picks": [6, 9, 13, 15], "color": "purple" }
+      ],
+      "legend": [
+        { "color": "orange", "label": "每个组选中的 KV block（各自独立）" },
+        { "color": "mute", "label": "未选中" }
+      ],
+      "note": "block = 128 token；每组挑 16 块 = 每个 query 看 2048 token；local block 必选"
+    }
+  },
+  {
+    "id": "b055", "chapter": 5, "template": "stats", "hold": 0.55, "kicker": "MiniMax M3 · 428B / 23B",
+    "say": "一百万上下文下，M3 比上一代 M2 预填充快 9 倍、解码快 15 倍；同样计算量下，滑动窗口的困惑度一直比 MSA 高。",
+    "caption": "1M 下比 M2：prefill 快 9×、decode 快 15×。",
+    "source": "MiniMax 00:26:14–00:27:00",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "9×", "label": "prefill 加速", "sub": "对比 M2 · 1M 上下文", "color": "orange" },
+        { "value": "15×", "label": "decode 加速", "sub": "对比 M2 · 1M 上下文", "color": "green" }
+      ],
+      "note": "同计算量下，SWA 的 perplexity 一直高于 MSA"
+    }
+  },
+  {
+    "id": "b056", "chapter": 5, "template": "layers", "hold": 0.65, "kicker": "MiniMax 的反复",
+    "say": "MiniMax 自己是个反面教材：M1 用七比一的线性混合，M2 退回纯 Full，M3 才改走块稀疏。",
+    "caption": "MiniMax：M1 线性混合 → M2 退回纯 Full → M3 块稀疏。",
+    "source": "MiniMax 00:27:40–00:28:10",
+    "data": {
+      "legend": [
+        { "key": "lin", "color": "purple", "label": "Linear" },
+        { "key": "full", "color": "blue", "label": "Full" },
+        { "key": "sp", "color": "sparse", "label": "Sparse（MSA）" }
+      ],
+      "rows": [
+        { "name": "M1", "badge": "M1", "repeat": 2, "seq": ["lin", "lin", "lin", "lin", "lin", "lin", "lin", "full"], "note": "7 : 1 linear", "noteColor": "purple" },
+        { "name": "M2", "badge": "M2", "blocks": [{ "key": "full", "n": 16 }], "note": "纯 Full（退回）", "noteColor": "blue" },
+        { "name": "M3", "badge": "M3", "blocks": [{ "key": "sp", "n": 16 }], "note": "MSA（Sparse）", "noteColor": "sparse" }
+      ],
+      "note": "M3.1 Flash 把最后 3 层 Full 也换成 Sparse，并用 dSparse draft head 换掉类似 Eagle 的 MTP"
+    }
+  },
+  {
+    "id": "b057", "chapter": 5, "template": "paper", "hold": 0.7, "kicker": "M2 博客 · 为什么退回 Full",
+    "say": "M2 的博客写了退回纯 Full 的三个原因：复杂推理是短板，常规榜单还看不出来；线性和稀疏的推理设施不成熟；线性对数值精度太敏感。",
+    "caption": "M2 退回 Full：推理短板、infra 不成熟、对数值精度太敏感。",
+    "source": "MiniMax 00:28:10–00:28:39",
+    "data": {
+      "tag": "MiniMax M2 博客 · 为什么退回 Full",
+      "title": "Why did MiniMax M2 go back to full attention?",
+      "quote": "三个原因：① 复杂推理是短板，常规 benchmark 看不出来；② linear / sparse 的推理设施不成熟；③ linear 对数值精度远更敏感。",
+      "source": "MiniMax M2 博客 · 2026",
+      "stamp": "退回 Full", "stampColor": "blue"
+    }
+  },
+  {
+    "id": "b058", "chapter": 5, "template": "hero", "hold": 0.65, "kicker": "MiniMax 的结论",
+    "say": "所以他们的结论是：Full、或者至少 Softmax 式的精确检索，是推理能力的保障。",
+    "caption": "结论：Full 或 Softmax 式精确检索，是推理能力的保障。",
+    "source": "MiniMax 00:27:40–00:28:39",
+    "data": {
+      "big": "精确检索，是推理能力的保障", "size": 76, "color": "orange",
+      "title": "Full，或至少 Softmax 式的精确检索",
+      "sub": "混合架构的本质：在保住性能的前提下，把一部分计算换成便宜的"
+    }
+  }
+]

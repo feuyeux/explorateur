@@ -3,27 +3,19 @@
 // 纪律 1：好数据放行是第一条断言。checkNews() 判定一律读盘上的产物；
 // selftest() 先合成一棵好树过门禁，再逐个凿洞，每个洞都必须被抓。
 //
-// 判定项见文件末尾 RULES 注释；每条检查返回 { ok, name, detail }。
-import { existsSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+// 判定项见代码内 15 条检查；每条检查返回 { ok, name, detail }。
+import { existsSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 import { decodeEntities } from '../../../packages/core/src/feed.ts'
+import { extractLinks as linksOf, isMainModule } from '../../../packages/core/src/html.ts'
 import { renderIndex, renderEdition, dateLabel, esc } from './render.mjs'
 import { degenerate, metaPerspective, displaySummaries } from './objectivity.mjs'
 import { STANCE_LABEL } from './sources.mjs'
 
 const PLACEHOLDERS = ['待补', 'TODO', 'FIXME', 'Lorem ipsum', 'undefined', 'NaN', '[object Object]']
 const RTL_LOCALES = new Set(['ar-SA', 'he-IL'])
-
-function linksOf(html) {
-  const out = []
-  const re = /href="([^"]+)"/g
-  let m
-  while ((m = re.exec(html)) !== null) out.push(decodeEntities(m[1]))
-  return out
-}
 
 function allLedgerItems(ledger) {
   const out = []
@@ -35,7 +27,7 @@ function allLedgerItems(ledger) {
   return out
 }
 
-export function checkNews(outDir, report = null) {
+export function checkNews(outDir) {
   const rows = []
   const add = (ok, name, detail) => rows.push({ ok: Boolean(ok), name, detail })
 
@@ -187,7 +179,7 @@ export function checkNews(outDir, report = null) {
   }
   add(dirIssues.length === 0, 'RTL/LTR 方向正确', dirIssues.length ? dirIssues.join('；') : 'ar/he 为 rtl，其余 ltr')
 
-  // ── 15. 立场标注逐条出现在条目的徽章里（不是全文里撞巧出现）──
+  // ── 14. 立场标注逐条出现在条目的徽章里（不是全文里撞巧出现）──
   const stanceMiss = []
   for (const { ed, it } of entries) {
     const html = pageHtml.get(ed.pageFile) ?? ''
@@ -199,7 +191,7 @@ export function checkNews(outDir, report = null) {
   }
   add(stanceMiss.length === 0, '立场标注逐条可见', stanceMiss.length ? stanceMiss.slice(0, 3).join('；') : '每条都带来源立场徽章')
 
-  // ── 16. 每条都有中文对照（summaryZh 或 titleZh 兜底），页面上可见 ──
+  // ── 15. 每条都有中文对照（summaryZh 或 titleZh 兜底），页面上可见 ──
   const zhMiss = []
   for (const { ed, it } of entries) {
     const html = pageHtml.get(ed.pageFile) ?? ''
@@ -284,21 +276,8 @@ export function selftest() {
   const nowMs = Date.parse('2026-12-21T12:00:00Z')
   const dir = mkdtempSync(join(tmpdir(), 'objnews-selftest-'))
   const cases = []
-  const run = (mutate) => {
-    const ledger = goodLedger(nowMs)
-    const d = join(dir, `c${cases.length}`)
-    mkdirSync(d, { recursive: true })
-    // 先按正常产物落盘，再凿洞
-    materialize(ledger, d)
-    const post = mutate({ ledger, d })
-    if (post) post({ ledger, d })
-    const res = checkNews(d)
-    return res
-  }
   let goodOk = false
   try {
-    const good = run(() => {})
-    goodOk = good.ok
     const sample = () => {
       const l = goodLedger(nowMs)
       const d = join(dir, `h${cases.length}`)
@@ -306,6 +285,8 @@ export function selftest() {
       materialize(l, d)
       return { l, d }
     }
+    const { d: goodDir } = sample()
+    goodOk = checkNews(goodDir).ok
     const hole = (name, fn) => {
       const { l, d } = sample()
       fn({ l, d })
@@ -334,13 +315,7 @@ export function selftest() {
 }
 
 // ── CLI ──
-function isMainModule() {
-  const entry = process.argv[1]
-  if (!entry) return false
-  try { return pathToFileURL(resolve(entry)).href === import.meta.url } catch { return false }
-}
-const isMain = isMainModule()
-if (isMain) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2)
   if (!args.includes('--dir')) {
     const r = selftest()

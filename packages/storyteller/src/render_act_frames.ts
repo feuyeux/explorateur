@@ -31,7 +31,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import sharp from 'sharp'
 
 import {
-  FeuilleError, roundHalfEven, audio, createPilDraw, data, platform, rig, scenes,
+  FeuilleError, roundHalfEven, audio, createPilDraw, data, platform, rig, scenes, whiteRatio,
 } from '@feuille/core'
 import type { PilDraw, RGB, RGBA } from '@feuille/core'
 
@@ -276,17 +276,6 @@ export function synthGavel(path: string, fps: number, ffmpegBin: string): void {
   if (r.error || r.status !== 0) {
     throw new FeuilleError(`FAILED: ffmpeg ${path}\n${r.error?.message ?? (r.stderr ?? '').slice(-2000)}`)
   }
-}
-
-/** 近纯白像素占比（min(R,G,B) >= 250；与 karaoke build_video 白页哨兵同口径）。 */
-async function whiteRatio(png: string, w: number, h: number): Promise<number> {
-  const { data } = await sharp(png).removeAlpha().resize(w, h).raw()
-    .toBuffer({ resolveWithObject: true })
-  let white = 0
-  for (let i = 0; i < data.length; i += 3) {
-    if (data[i]! >= 250 && data[i + 1]! >= 250 && data[i + 2]! >= 250) white++
-  }
-  return white / (w * h)
 }
 
 /** 字卡层截图（Edge headless；参数组与 Python 版同集，不带 user-data-dir）。 */

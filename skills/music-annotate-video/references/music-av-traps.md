@@ -17,7 +17,7 @@
 | 7 | 装配 | 高亮整体错一个块 | 抽帧断言 state 与音频时刻 |
 | 8 | 混音 | 所有高亮滞后 0.8s | 音画偏移探针（preroll 窗口） |
 | 9 | 装配 | 短音符被撑到 1s，总长多出十几秒 | 帧域钳制断言（差 0 帧） |
-| 10 | 验收 | 全片空纸但白页扫描全绿 | `ink-scan.mjs --self-test`（空页必 FAIL） |
+| 10 | 验收 | 全片空纸但白页扫描全绿 | `feuille music scan-ink` + `packages/music/test/` 反向测试（空页必 FAIL） |
 | 11 | 收尾 | 占位符流进成片；重渲不收敛 | `validate-facts.mjs` + 卡长不动点 |
 | 12 | 旁白 | 尾部 token 为 null，崩在 `toFixed` | TTS preflight：标点剥离 + 非空时长 |
 | 13 | HTML | caption 在奇怪位置断成三四条 | DOM 断言 `.caption` 是块级元素 |
@@ -36,7 +36,7 @@ subsequence DTW 同样如此——这不是 bug，是代价模型的结构性质
 **替代**：和弦模板逐帧分类（模糊 Jaccard argmax）→ 众数平滑 → 切段 →
 按乐谱块顺序对拍。重复音级集的和弦块（如块 0 与块 2 同为 E-G♯-B）必须先
 **去重组**再分类，否则 argmax 恒取第一个模板、后一块永远匹配不到。
-参考实现：`assets/example/opening_timeline.py`。
+现行实现：`packages/music/src/align.ts`。
 
 ## 2. pyin/numba 会拖死开发机（机器层）
 
@@ -44,8 +44,8 @@ librosa.pyin 走 numba JIT：本机实测一个进程 CPU 471s、提交内存 15
 系统三次冻结全部复现在该调用点。**禁用 pyin 与 librosa.sequence.dtw**，
 改用手写泛音和声评分 f0（纯 numpy、分块 FFT）与手写 DP。
 
-现行默认不是 Python：FFT 原语用 `@feuille/bgm` 的 `rfftMag`
-（`packages/bgm/src/gen_bgm.ts:185`）。若确有历史脚本要跑，才是明写例外：
+现行默认不是 Python：FFT 原语用 `@feuille/core` 的 `core.dsp` `rfftMag`
+（`packages/core/src/dsp.ts`）。若确有历史脚本要跑，才是明写例外：
 独立 uv 环境、`OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2`、单进程前台。
 
 ## 3. 泛音和声评分（f0 层）
@@ -55,7 +55,7 @@ librosa.pyin 走 numba JIT：本机实测一个进程 CPU 471s、提交内存 15
 `score(τ)=mean(r(τ),r(2τ),…,r(4τ))/r(0)` + 搜索带限定旋律音区（排除伴奏
 基音区），锚点精度到 ±1Hz（416.6 vs probe 417.0）。
 注意：上游探针日志会有**八度误标**（209.7Hz 被标成 G♯4，实为 G♯3）——
-交叉验证以频率为准，不抄标签。参考：`assets/example/theme_timeline.py`。
+交叉验证以频率为准，不抄标签。现行实现：`packages/music/src/align.ts`。
 
 ## 4. 聚段循环的初始化（分段层）
 
@@ -112,11 +112,11 @@ URL 传 `scene=scene-A`，JS 再拼前缀 `show("scene-"+scene)` → 查
 `feuille karaoke scan-blank` 判的是 `min(R,G,B) >= 250`
 （`packages/karaoke/src/scan_blank.ts:25`），**对本产线是盲的**，不能当验收。
 改用**含墨扫描**：1fps 采样，每帧转灰度，统计 `gray < 200` 的像素占比
-（`assets/template/ink-scan.mjs`）。
+（`pnpm exec feuille music scan-ink`，实现在 `packages/music/src/scan_ink.ts`）。
 
 阈值只有一张表：**判定阈值 0.2%**；暖纸空页 0% 必 FAIL；稀疏合法标题卡
 0.46% PASS；正常教学帧/preroll 设计上 ≥0.3%（实船全片最低 0.868%、样片
-最低 0.903%，均 1fps 采样）。反向自测：`ink-scan.mjs --self-test` 必须同时
+最低 0.903%，均 1fps 采样）。反向自测（`packages/music/test/`）同时保证
 「抓到空页」且「不误杀 0.46% 标题卡」。
 
 ## 11. 制作信息页是「先有鸡还是先有蛋」（收尾层）
@@ -165,8 +165,8 @@ symptom 看似 CSS 问题，实为结构问题。
 - chart：**没有 -1 段**（单一静态帧已含 preroll；否则 preroll 计两次）。
 
 验收手段：逐场景对账——视频段总长 vs `d30(pre+body+done+tail)`，差值
-必须为 0；只看全片总长会漏掉互相抵消的错位。参考：
-`assets/example/b4_build.py`。
+必须为 0；只看全片总长会漏掉互相抵消的错位。现行实现：
+`packages/music/src/build.ts`。
 
 ## 15. 波形缩放：线性会变实心块，分段 vmax 会不可比（视觉层）
 
@@ -196,7 +196,7 @@ Python 侧 SVG（`playhead=` 参数烘进 SVG）与页面 JS overlay（`?ph=` �
 定标：**渲染走 JS overlay**（静态基图不含播放头），另一侧参数只作静帧样张；
 改几何（yTop/yBot/x0/x1）时两处 + DATA 的几何字段同步。
 
-模板只保留一份 JS overlay；`b2_build.py` 里的烘焙式播放头是反例，不要照抄。
+模板只保留一份 JS overlay；历史把播放头烘进静态 SVG 的做法是反例，不要照抄。
 
 ## 18. 搜到图不等于能用（视觉资料层）
 
@@ -219,10 +219,10 @@ Firecrawl 的图片结果给的是 `imageUrl`（直链/缩略图）+ `url`（出
 
 ## 机检落点
 
-已可执行（本 skill 的 `assets/template/`）：
+已可执行：
 
-- `ink-scan.mjs` —— §10 的含墨判据；`--self-test` 覆盖「空页 FAIL + 稀疏卡 PASS」。
-- `validate-facts.mjs` —— §11 的占位符/出处判据 + §18 的图像长边/类型判据；
+- `pnpm exec feuille music scan-ink`（`packages/music/src/scan_ink.ts`）—— §10 的含墨判据；反向测试在 `packages/music/test/`，覆盖「空页 FAIL + 稀疏卡 PASS」。
+- `assets/template/validate-facts.mjs` —— §11 的占位符/出处判据 + §18 的图像长边/类型判据；
   `--self-test` 覆盖五类坏账（占位符/未知来源/缺 source/小幅面图/错 kind）。
   已挂进 `packages/gate/test/skills-assets.test.ts`，`pnpm verify` 会跑它的反向自测。
 

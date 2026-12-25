@@ -18,3 +18,4 @@
 // 反向验证：packages/bgm/test/gen_bgm.test.ts
 
 export * as gen_bgm from './gen_bgm.js'
+export * as local_synth from './local_synth.js'

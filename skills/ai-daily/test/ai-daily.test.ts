@@ -35,7 +35,7 @@ describe('ai-daily 判据自检（反向验证）', () => {
 
   test('判据脚本本身可单独跑（进程级退出码）', async () => {
     const { spawnSync } = await import('node:child_process')
-    const res = spawnSync(process.execPath, [join(TOOL_DIR, 'check_daily.mjs')], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--import', 'tsx', join(TOOL_DIR, 'check_daily.mjs')], { encoding: 'utf8' })
     expect(res.status, res.stdout + res.stderr).toBe(0)
     expect(res.stdout).toContain('好数据放行')
   })
@@ -586,5 +586,13 @@ describe('ai-daily 周报（归纳层）', () => {
     })
     expect(weeklyScore(mk(6) as never, now)).toBeGreaterThan(weeklyScore(mk(60) as never, now))
     expect(weeklyScore(mk(30, [{ url: 'x' }]) as never, now)).toBeGreaterThan(weeklyScore(mk(30) as never, now))
+  })
+
+  test('相关性回归：minimax 命中、microsoft.com/en-us/research 路径命中、泛 robotics 不再误收', async () => {
+    const { isAiHost } = await import('../scripts/relevance.mjs')
+    expect(relevance({ title: 'MiniMax ships new speech synthesis', summary: '' }, { focus: 'general' }).ok).toBe(true)
+    expect(isAiHost('https://www.microsoft.com/en-us/research/blog/foo/')).toBe(true)
+    expect(isAiHost('https://www.microsoft.com/en-us/windows/')).toBe(false)
+    expect(relevance({ title: 'Factory robotics arm speeds up welding', summary: '' }, { focus: 'general' }).ok).toBe(false)
   })
 })

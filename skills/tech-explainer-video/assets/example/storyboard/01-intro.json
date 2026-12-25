@@ -1,0 +1,84 @@
+[
+  {
+    "id": "b001", "chapter": null, "template": "hero", "hold": 0.45,
+    "say": "2026 年，开源旗舰模型里已经找不到每层都用 Full Attention 的架构。",
+    "caption": "2026 年，已经没有每层都用 Full Attention 的开源旗舰。",
+    "source": "复盘：00:00:00–00:01:34",
+    "data": {
+      "emoji": "📌", "big": "2026", "size": 168,
+      "title": "没有一层还在全用 Full Attention",
+      "sub": "九大开源模型 · 注意力机制年终盘点",
+      "chips": ["Sliding Window", "Linear", "Sparse", "Compressed"]
+    }
+  },
+  {
+    "id": "b002", "chapter": null, "template": "timeline", "hold": 0.6, "kicker": "2026 时间线",
+    "say": "这一年几乎每个月都有新旗舰：二月闭源和开源扎堆，四月接力，七月 Kimi K3 登场。",
+    "caption": "每个月都有新旗舰：二月扎堆，四月接力，七月 Kimi K3 登场。",
+    "source": "复盘：00:00:00–00:00:30",
+    "data": {
+      "ticks": ["2 月", "3 月", "4 月", "7 月"], "top": "闭源", "bottom": "开源",
+      "items": [
+        { "tick": 0, "side": "top", "name": "Opus 4.6", "badge": "O" },
+        { "tick": 0, "side": "top", "name": "Gemini 3.1 Pro", "badge": "G" },
+        { "tick": 1, "side": "top", "name": "GPT-5.4", "badge": "5" },
+        { "tick": 2, "side": "top", "name": "Claude Code 4.7", "badge": "C" },
+        { "tick": 2, "side": "top", "name": "GPT-5.5", "badge": "5" },
+        { "tick": 0, "side": "bottom", "name": "GLM-5", "badge": "GL" },
+        { "tick": 0, "side": "bottom", "name": "Step 3.5 Flash", "badge": "S" },
+        { "tick": 0, "side": "bottom", "name": "Qwen 3.5", "badge": "Q" },
+        { "tick": 2, "side": "bottom", "name": "Gemma 4", "badge": "G4" },
+        { "tick": 2, "side": "bottom", "name": "DeepSeek V4", "badge": "V4" },
+        { "tick": 3, "side": "bottom", "name": "Kimi K3", "badge": "K3" }
+      ]
+    }
+  },
+  {
+    "id": "b003", "chapter": null, "template": "hero", "hold": 0.5, "kicker": "三个数字 · 1",
+    "say": "先看第一个数字：Beam 如果每层都用 Full，每个 token 的 KV cache 要 208 KB。",
+    "caption": "第一个数字：每层 Full 的 Beam，每个 token 要存 208 KB。",
+    "source": "复盘：00:01:04–00:01:10",
+    "data": {
+      "big": "208 KB", "size": 156, "color": "blue",
+      "title": "每 token 的 KV cache",
+      "sub": "Beam · 52 层全 Full Attention"
+    }
+  },
+  {
+    "id": "b004", "chapter": null, "template": "hero", "hold": 0.5, "kicker": "三个数字 · 2",
+    "say": "改成 43 层滑动窗口加 9 层全局，一下降到 36 KB，一百万 token 也只有 36 GB。",
+    "caption": "43 层 SWA + 9 层 global：每 token 36 KB，1M 只要 36 GB。",
+    "source": "复盘：00:01:10–00:01:13",
+    "data": {
+      "big": "36 KB", "size": 156, "color": "green",
+      "title": "43 层 SWA + 9 层 global",
+      "sub": "100 万 token：208 GB → 36 GB"
+    }
+  },
+  {
+    "id": "b005", "chapter": null, "template": "hero", "hold": 0.55, "kicker": "三个数字 · 3",
+    "say": "DeepSeek V4 Pro 在百万上下文下，计算量只剩上一代的 27%，KV cache 只剩 10%。",
+    "caption": "DeepSeek V4 Pro：1M 上下文计算量 27%，KV cache 10%。",
+    "source": "复盘：00:01:13–00:01:21",
+    "data": {
+      "big": "27%", "size": 160, "color": "orange",
+      "title": "百万上下文 · 预填充计算量",
+      "sub": "对比上一代 V3.2；KV cache 只剩 10%"
+    }
+  },
+  {
+    "id": "b006", "chapter": null, "template": "steps", "hold": 0.7, "kicker": "四个问题",
+    "say": "视频最后会回答四个问题；而所有的问题，都从「没有一家还在每层用 Full」开始。",
+    "caption": "四个问题，都从「没有一家还在每层用 Full」开始。",
+    "source": "复盘：00:02:15–00:02:45",
+    "data": {
+      "steps": [
+        { "title": "为什么不再全 Full", "sub": "两大开销", "color": "blue" },
+        { "title": "为什么还留着 Full", "sub": "精确检索是刚需", "color": "orange" },
+        { "title": "四种省法丢了什么", "sub": "SWA · Linear · Sparse · Comp", "color": "green" },
+        { "title": "MoE 与深度怎么走", "sub": "先收敛，再变深", "color": "purple" }
+      ],
+      "note": "最难的 Linear Attention 会多花一点时间"
+    }
+  }
+]

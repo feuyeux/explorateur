@@ -466,6 +466,17 @@ describe('main 护栏（不触网络）', () => {
         else process.env['BGM_BED_ENV'] = savedBedEnv
       }
     })
+  it('--provider local：零网络离线合成纯正弦床 + 同口径边车判据全过', async () => {
+    const out = `${D}/local_bed.wav`
+    const { log } = captureLog()
+    const code = await g.main(['--provider', 'local', '--out', out, '--duration', '4', '--bpm', '66', '--narration-rms-db', '-20', '--target-under-db', '22'])
+    expect(code, log.join('\n')).toBe(0)
+    expect(existsSync(out)).toBe(true)
+    const rec = JSON.parse(readFileSync(`${out}.json`, 'utf8'))
+    expect(rec['provider']).toBe('local-synth')
+    expect(rec['band_share_pct']['>3k']).toBeLessThan(1)
+    expect(typeof rec['suggested_gain']).toBe('number')
+  })
 })
 
 // ---------- barrel ----------

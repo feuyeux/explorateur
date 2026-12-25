@@ -18,10 +18,11 @@
     "preview:news": "node --import tsx skills/objective-news/scripts/preview.mjs"
   },
   "devDependencies": {
+    "@feuille/cli": "workspace:*",
     "@types/node": "^24.0.0",
-    "typescript": "^5.9.3",
+    "three": "0.188.0",
     "tsx": "^4.20.0",
-    "vitest": "^3.2.4",
-    "@feuille/cli": "workspace:*"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   }
 }

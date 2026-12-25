@@ -300,3 +300,77 @@ export function buildManifest(
   }
   return [manifest, problems]
 }
+
+// ---------------------------------------------------------------- H2 发布词直读
+// 打通 publish-copy（publish/{xiaohongshu,douyin,bilibili}.md，H2 章节体例）
+// 与 buildManifest 的接缝——不再要求每条 series 各写一份 50 行 H2→### 转换胶水。
+
+const H2_HEAD = /^##\s+(.+?)\s*$/
+
+/**
+ * 解析 publish-copy 产出的 H2 单平台发布词文件 → 单条 CopyRecord。
+ *
+ * 兼容三平台体例：
+ *   · 小红书：`## 标题…` + `## 正文` + `## 话题标签`（保留 `#tag ` 尾随空格防 Slate 改写）
+ *   · 抖音：`## 文案`（首行标题、余行正文）或 `## 标题` + `## 正文`，配 `## 话题`
+ *   · B 站：`## 标题` + `## 简介`（或 `## 正文`）+ `## 标签`（支持无 `#` 空格分隔标签）
+ * 缺标题或正文直接抛出 FeuilleError（纪律 19：不做静默降级）。
+ */
+export function parseH2Copy(
+  pathOrText: string,
+  meta: { order?: number; lang?: string; locale?: string; source?: string | null; isText?: boolean; plainTags?: boolean } = {},
+): CopyRecord {
+  const raw = meta.isText
+    ? pathOrText
+    : (() => {
+        if (!existsSync(pathOrText)) throw new FeuilleError(`发布词不存在：${pathOrText}`)
+        return readFileSync(pathOrText, "utf8")
+      })()
+  const sections = new Map<string, string[]>()
+  let curKey: string | null = null
+  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
+    const m = H2_HEAD.exec(line)
+    if (m) {
+      const h = m[1]!
+      if (h.startsWith("标题")) curKey = "标题"
+      else if (h.startsWith("正文") || h.startsWith("简介")) curKey = "正文"
+      else if (h.startsWith("文案")) curKey = "文案"
+      else if (h.startsWith("话题") || h.startsWith("标签")) curKey = "话题"
+      else curKey = null
+      if (curKey && !sections.has(curKey)) sections.set(curKey, [])
+      continue
+    }
+    if (curKey) sections.get(curKey)!.push(line)
+  }
+  const stripBlankEdges = (lines: string[]) => lines.join("\n").replace(/^\n+/, "").replace(/\n+$/, "")
+  let title = stripBlankEdges(sections.get("标题") ?? []).split("\n")[0]?.trim() ?? ""
+  let body = stripBlankEdges(sections.get("正文") ?? [])
+  if (!title && sections.has("文案")) {
+    const nonEmpty = (sections.get("文案") ?? []).map((l) => l.trim()).filter(Boolean)
+    title = nonEmpty[0] ?? ""
+    body = nonEmpty.slice(1).join("\n")
+  }
+  if (!title || !body) {
+    throw new FeuilleError(`H2 发布词缺「## 标题 / ## 文案」或「## 正文 / ## 简介」段（${meta.isText ? '<inline>' : basename(pathOrText)}）`)
+  }
+  const topicsRaw = stripBlankEdges(sections.get("话题") ?? [])
+  let topics = [...(topicsRaw || body).matchAll(TOPICS)].map((t) => t[1]!)
+  if (topics.length === 0 && (meta.plainTags || topicsRaw)) {
+    topics = topicsRaw.trim().split(/\s+/).map((t) => t.replace(/^#/, "")).filter(Boolean)
+  }
+  return {
+    order: meta.order ?? 1,
+    lang: meta.lang ?? "多语种",
+    locale: meta.locale ?? "zh-CN",
+    durationSec: null,
+    publishedMark: false,
+    source: meta.source ?? null,
+    title,
+    body,
+    topics,
+    titleChars: [...title].length,
+    bodyChars: [...body].length,
+    topicCount: topics.length,
+    hook: hookShape(body),
+  }
+}

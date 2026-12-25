@@ -17,6 +17,9 @@
 // 缺字段就留白，不填「待补」。
 import { SECTIONS, sectionById } from './sources.mjs'
 import { displaySummary } from './content.mjs'
+import { escapeHtml as esc } from '../../../packages/core/src/html.ts'
+
+export { esc }
 
 const TZ = 'Asia/Shanghai'
 
@@ -46,12 +49,6 @@ export function editionOf(report) {
 }
 
 // ────────────────────────────────────────────── 小工具
-
-export function esc(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-}
 
 /**
  * 摘要的**展示**上限：中文 120 字，英文 240 字符。
@@ -101,12 +98,8 @@ function displayCells(text) {
 }
 
 /** 头版头条是否要降字号：超过 17 格在满字号下会断出孤字。 */
-function isWideHeadline(title) {
+export function isWideHeadline(title) {
   return displayCells(title) > 17
-}
-
-function hasChinese(s) {
-  return /[一-鿿]/.test(String(s ?? ''))
 }
 
 // ────────────────────────────────────────────── 样式
@@ -258,7 +251,7 @@ footer{margin-top:18px;border-top:1px solid var(--hair);padding-top:9px;
 
 // ────────────────────────────────────────────── 报头部件
 
-function topbar(report) {
+export function topbar(report) {
   const d = fmtDate(report.generatedAt, { year: 'numeric', month: 'long', day: 'numeric' })
   const wd = fmtDate(report.generatedAt, { weekday: 'long' })
   return `<div class="topbar">
@@ -268,7 +261,7 @@ function topbar(report) {
 </div>`
 }
 
-function masthead(report) {
+export function masthead(report) {
   const bars = Array.from({ length: 9 }, () => '<i></i>').join('')
   return `<div class="masthead">
   <div>
@@ -410,7 +403,7 @@ function boardBlock(report) {
   </div>`).join('')}</div>`
 }
 
-function sourceLedger(report) {
+export function sourceLedger(report) {
   const rows = report.sources.map((s) => `<tr>
     <td>${esc(s.name)}</td>
     <td>${esc(s.sectionName)}</td>
@@ -434,16 +427,16 @@ function sourceLedger(report) {
 </div>`
 }
 
-function footerBlock(report) {
+export function footerBlock(report, note = '全部条目均带原文链接；LLM 改写已对账数字，未对账者退回原题。') {
   return `<footer>
   <div>${esc(editionOf(report).name)} · 第 ${report.issueNo} 期 · 生成于 ${esc(fmtDateTime(report.generatedAt))}（${esc(report.tzLabel)}）</div>
-  <div>全部条目均带原文链接；LLM 改写已对账数字，未对账者退回原题。</div>
+  <div>${esc(note)}</div>
 </footer>`
 }
 
 // ────────────────────────────────────────────── 页面组装
 
-function pageShell(title, body, edition = EDITIONS.daily) {
+export function pageShell(title, body, edition = EDITIONS.daily, extraCss = '') {
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -451,7 +444,7 @@ function pageShell(title, body, edition = EDITIONS.daily) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(edition.name)} —— 模型发布、论文研究、工具应用、开源生态、算力基建、政策安全的${esc(edition.desc)}">
-<style>${CSS}</style>
+<style>${CSS}${extraCss}</style>
 </head>
 <body>
 <div class="sheet">

@@ -28,44 +28,41 @@
  * 「Post-quantum cryptography is still safe」这条非 AI 新闻收进来）。
  */
 export const AI_TERMS = [
-  // 英文：机构与产品
+  // 英文：机构与产品（全小写，无重复）
   'ai', 'a.i.', 'artificial intelligence', 'openai', 'anthropic', 'deepmind',
   'hugging face', 'huggingface', 'mistral', 'perplexity', 'cohere', 'xai',
   'gpt', 'chatgpt', 'claude', 'gemini', 'qwen', 'llama', 'deepseek', 'grok',
   'ministral', 'kimi', 'gemma', 'copilot', 'cursor', 'midjourney', 'sora',
-  'stable diffusion', 'llama', 'nemotron', 'mixtral', 'grok', 'gpt-oss',
+  'stable diffusion', 'nemotron', 'mixtral', 'gpt-oss', 'minimax',
   // 英文：技术与概念
   'llm', 'large language model', 'language model', 'foundation model',
   'machine learning', 'deep learning', 'neural network', 'transformer',
   'diffusion model', 'reinforcement learning', 'fine-tune', 'fine-tuning',
   'fine-tuned', 'inference', 'training run', 'pretraining', 'pre-training',
   'context window', 'token', 'tokens', 'embedding', 'embeddings', 'prompt',
-  'prompts', 'prompting', 'agentic', 'ai agent', 'agent', 'agents', 'chatbot',
+  'prompts', 'prompting', 'agentic', 'ai agent', 'ai agents', 'agent', 'agents', 'chatbot',
   'reasoning model', 'benchmark', 'benchmarks', 'dataset', 'sota',
   'multimodal', 'text-to-image', 'text-to-video', 'generative',
   'open weights', 'open-weight', 'weights released', 'ai model',
   'ai models', 'ai tool', 'ai tools', 'ai platform', 'ai chip', 'ai chips',
-  'ai agent', 'ai agents', 'ai sdk', 'ai startup', 'ai lab', 'ai labs',
-  'ai safety', 'ai regulation', 'ai research', 'ai coding', 'ai coding',
+  'ai sdk', 'ai startup', 'ai lab', 'ai labs',
+  'ai safety', 'ai regulation', 'ai research', 'ai coding',
   'mcp', 'model context protocol', 'rag', 'retrieval-augmented',
-  'world model', 'robotics', 'autonomous driving', 'self-driving',
+  'world model', 'autonomous driving', 'self-driving',
   'nvidia', 'h100', 'h200', 'blackwell', 'tpu', 'gpu cluster', 'ai infra',
   'superintelligence', 'agi', 'alignment', 'red team', 'ai detection',
-  'ai slop', 'ai generated', 'ai-generated', 'ai research', 'ai security',
+  'ai slop', 'ai generated', 'ai-generated', 'ai security',
   'ai policy', 'ai company', 'ai product', 'ai features', 'ai assistant',
-  'ai coding assistant', 'ai regulation', 'ai act', 'ai bill', 'ai safety',
+  'ai coding assistant', 'ai act', 'ai bill',
   // 中文
   '人工智能', '大模型', '大语言模型', '生成式', '生成式ai', '智能体',
   '多模态', '机器学习', '深度学习', '神经网络', '大模型推理', '推理模型',
   '提示词', '预训练', '微调', '智能助手', 'ai助手', '算法模型', '模型训练',
   '算力', '智算', '智能算力', '推理芯片', 'ai芯片', 'ai算力', '国产模型',
   '开源模型', '权重', '基准', '论文', '预印本', '具身智能', '自动驾驶',
-  '无人驾驶', '机器人', 'ai编程', 'ai代码', '大语言模型', '智能体应用',
-  'agi', '超人工智能', '深度求索', '文心', '通义', '千问', '豆包', '智谱',
-  '月之暗面', '阶跃星辰', 'MiniMax', 'openai', 'anthropic', '谷歌deepmind',
-  // 中文模型家族词：**「模型」两字本身太泛**（气象模型 / 经济模型 / 3D 模型…），
-  // 但「模型 + 训练/学习/推理/参数/评测…」这类**复合词**是明确的 AI 语境。
-  // 单字词表收不住，复合词按正则单列（见 MODEL_COMPOUND）。
+  '无人驾驶', '机器人', 'ai编程', 'ai代码', '智能体应用',
+  '超人工智能', '深度求索', '文心', '通义', '千问', '豆包', '智谱',
+  '月之暗面', '阶跃星辰', '谷歌deepmind',
 ]
 
 /**
@@ -115,12 +112,19 @@ const AI_HOSTS = [
   'ai.google.dev',
 ]
 
-/** URL 主机名是否属于官方 AI 厂商。 */
+/** URL 主机名（及可选路径前缀）是否属于官方 AI 厂商。 */
 export function isAiHost(url) {
-  const m = /^[a-z]+:\/\/([^/?#]+)/i.exec(String(url ?? ''))
-  if (!m) return false
-  const host = m[1].toLowerCase().replace(/^www\./, '')
-  return AI_HOSTS.some((h) => host === h || host.endsWith('.' + h))
+  let u
+  try { u = new URL(String(url ?? '')) } catch { return false }
+  const host = u.hostname.toLowerCase().replace(/^www\./, '')
+  const path = u.pathname.toLowerCase()
+  return AI_HOSTS.some((h) => {
+    const slash = h.indexOf('/')
+    if (slash < 0) return host === h || host.endsWith('.' + h)
+    const hHost = h.slice(0, slash)
+    const hPath = h.slice(slash)
+    return (host === hHost || host.endsWith('.' + hHost)) && (path === hPath || path.startsWith(hPath + '/'))
+  })
 }
 
 /**

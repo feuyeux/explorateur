@@ -1,0 +1,36 @@
+[
+  {
+    "id": "b059", "chapter": 6, "template": "table", "hold": 0.7, "kicker": "横向对比",
+    "say": "把这九家放进一张表：省 KV 的选 SWA、Linear、Compressed；省计算的选 Sparse；两样都要的，只有 DeepSeek V4。",
+    "caption": "省 KV 选 SWA/Linear/Compressed；省计算选 Sparse；两样都要只有 V4。",
+    "source": "横向对比 00:28:39–00:29:30",
+    "data": {
+      "cols": ["模型", "参数 / 激活", "省计算", "省 KV", "机制"],
+      "rows": [
+        ["Gemma 4", "—", { "t": "SWA", "color": "green" }, { "t": "SWA", "color": "green" }, "5:1 · global 用 NoPE"],
+        ["Step 3.5 Flash", "—", { "t": "SWA", "color": "green" }, { "t": "SWA", "color": "green" }, "3:1 + head gate"],
+        ["Qwen 3.8", "2.4T", { "t": "Linear", "color": "purple" }, { "t": "Linear", "color": "purple" }, "3 GDN + 1 Full"],
+        ["Kimi K3", "—", { "t": "Linear", "color": "purple" }, { "t": "Linear", "color": "purple" }, "69 KDA + 24 MLA"],
+        ["GLM-5", "74B", { "t": "Sparse", "color": "sparse" }, { "t": "不省 · KV 全存", "color": "red" }, "每层 DSA"],
+        { "cells": ["DeepSeek V4", "1.6T / 49B", { "t": "Sparse + Comp", "color": "sparse" }, { "t": "Sparse + Comp", "color": "sparse" }, "CSA / HCA 交替"], "hi": true },
+        ["MiniMax M3", "428B / 23B", { "t": "Sparse", "color": "sparse" }, { "t": "不省", "color": "red" }, "MSA block 粒度"]
+      ],
+      "note": "只算一张剪影：具体比例与位置编码各有取舍"
+    }
+  },
+  {
+    "id": "b060", "chapter": 6, "template": "bullets", "hold": 0.65, "kicker": "推理栈的代价",
+    "say": "代价是推理栈：SWA 最容易上 SGLang 和 vLLM；Linear 要专门的 kernel；DSA 要 indexer；V4 要一整套新 serving stack。",
+    "caption": "越省越难部署：SWA 最容易，V4 要新的 compressed KV 推理栈。",
+    "source": "横向对比 00:28:39–00:29:30",
+    "data": {
+      "title": "越省，推理栈越复杂",
+      "items": [
+        { "tag": "SWA", "text": "最容易：SGLang / vLLM 直接支持", "color": "green" },
+        { "tag": "Linear", "text": "专门的 kernel + 状态缓存", "color": "purple" },
+        { "tag": "DSA", "text": "indexer + 稀疏 kernel", "color": "sparse" },
+        { "tag": "V4", "text": "要能存 compressed KV 的新 serving stack", "color": "yellow" }
+      ]
+    }
+  }
+]

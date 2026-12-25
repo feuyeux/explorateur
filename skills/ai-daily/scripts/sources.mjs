@@ -98,8 +98,3 @@ export const SOURCES = [
 ]
 
 export const SOURCE_BY_ID = new Map(SOURCES.map((s) => [s.id, s]))
-
-/** 信源失败时的占位：失败是一等状态（null），不是「0 条」。 */
-export function sourceStatus(ok, count, error) {
-  return { ok, count, error: ok ? null : String(error ?? 'unknown') }
-}

@@ -491,16 +491,14 @@ function skillScriptFlags(): Map<string, Set<string>> {
   return out
 }
 
-/** 声明了外部产线目录的 skill：目录里的脚本入口与 skill 自己的 scripts 同权。
- *  fruit-vocab-series 的产线脚本按仓库口径在 series/fruit-vocab-series/（.mjs），不在
- *  skills/<name>/scripts/——SKILL.md 写的 --engine 等旗标在那里真实可传
- *  （2026-11-07 实测：只认库层会把 --engine 判成幻觉旗标）。 */
+/** 声明了外部产线目录的 skill：目录里的脚本入口与 skill 自己的 scripts 同权。 */
 const EXTRA_SKILL_SCRIPT_DIRS: Record<string, string[]> = {
-  'fruit-vocab-series': ['series/fruit-vocab-series'],
-  // phrase-series 的整集驱动在 series/phrase-series/run_episode.mjs（--project /
-  // --episode / --formats…）。不登记它，SKILL.md 里那三个真实可传的旗标会被
-  // 判成幻觉旗标（2026-12-09 实测：`pnpm verify` 因此整条红）。
-  'phrase-series': ['series/phrase-series'],
+  'multilingual-series': [
+    'series/_shared',
+    'series/foodnames',
+    'series/fruit-vocab-series',
+    'series/phrase-series',
+  ],
 }
 
 /** 外部产线目录里的 '--xxx'（.py/.mjs/.ts 都算——脚本入口用什么语言是项目的事）。 */

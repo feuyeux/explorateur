@@ -1,36 +1,12 @@
-> **历史样例** · 旧版 Python 环境已退役。下文命令仅作历史记录，当前入口见 [SKILL.md](../../SKILL.md)。
+# 工作样例：平台发布清单组装（@feuille/core + @feuille/publish）
 
-# 工作样例：《春夏秋冬》24 条成片 · 抖音 / B站发布全链路
+本目录提供可运行的清单组装样例 `plans.example.mjs`，演示如何用 `@feuille/core` 的 `manifest.parseH2Copy` 与 `manifest.buildManifest` 消费 `publish-copy` 产出的 `publish/{xiaohongshu,douyin,bilibili}.md`、逐条校验成片与封面真实在盘、并产出 `publish-manifest.json` 交给 `pnpm exec feuille publish check-plan` / `douyin` / `xhs` / `bilibili` 执行。
 
-2026-10 复用验证项目 `examples/sijijie` 的发布侧源文件（24 条 = 12 语种 ×
-横竖两版）。**本目录是入库的事实源**——`examples/` 项目目录是本机工作副本
-（被 `.gitignore` 排除，不入库），fresh clone 上只有这里这份。改写 / 对照从
-这里取；实跑在本机项目目录里，命令前缀为
-`uv run python examples/sijijie/<文件名>`。
-
-归档时校正过 `sys.path` 引导行的目录深度（原位置 `parents[1]` → 归档位置
-`parents[3]`，见各脚本头注）——这是与工作副本之间**唯一**的预期差异；再分叉
-以本目录为准（git 里这份才可对照）。
-
-生产端已并入 `src/feuille/publish/`；本组是「调用方长什么样」的实例。
+> 原 10 份 Python 时代历史脚本（`plans.py`、`go_douyin.py`、`verify_*.py`、`fix_*.py` 等）与重复副本 `小红书文案.md` 已于 TS 全量归流后退役删除；发布器本体全部在 `@feuille/publish`，统一入口为 `pnpm exec feuille publish <subcommand>`。
 
 | 文件 | 是什么 |
 |---|---|
-| `配文.py` | 12 语种配文（`plans.py` 从这里取成片文件名前缀，与 `WINDOWS` 同源） |
-| `小红书文案.md` | 24 条发布文案（标题 + 正文 + 标签），`plans.py` 的输入 |
-| `plans.py` | 平台清单：逐条校验成片与封面**真实在盘**，产出 `publish-manifest.json` |
-| `go_douyin.py` / `go_bilibili.py` | 两平台的发布驱动，底层 `src/feuille/publish/` |
-| `verify_list.py` | 抖音回作品管理列表核验 |
-| `verify_collection.py` | 回合集详情页读「合集内作品数」 |
-| `verify_bili.py` / `verify_bili_search.py` | B站走服务端搜索框核验，不滚屏读列表 |
-| `fix_collection.py` / `fix_collection_one.py` | 合集补挂（`one` 版是 `_add_loop` 的来源） |
-| `fix_cover.py` | 封面未生效后的修正 |
-
-> `配文.py` 与 `小红书文案.md` 是**同一份项目数据**，在
-> `multilingual-video-poetry/assets/example/` 下也有一份入库副本（那边的
-> `封面.py` 读它）。**两份入库副本必须一致**——改了一侧就同步另一侧
->（都在 git 里，diff 可查）。**发布词本身的事实源是 `publish-copy` skill**
-> ——本文件是它的输入样本，不是它的家。
+| `plans.example.mjs` | 现行可运行的清单组装脚手架：读取 `publish/*.md`（H2 格式）→ `buildManifest` 落盘 `publish-manifest.json` |
 
 ## 这个样例真正想留下的三件事
 
@@ -44,5 +20,5 @@
 
 **封面序号是全局连续的**：成片是 `竖版四季_俄语.mp4`（无序号、用中文语种名），
 封面是 `13_竖版_中文.png`（有序号）——横版 01–12、竖版 13–24，**不是每个版式各自
-从 01 重开**。猜成 locale（`ru-RU`）或按版式重排，全批 24 条都会被 `build_manifest`
+从 01 重开**。猜成 locale（`ru-RU`）或按版式重排，全批 24 条都会被 `buildManifest`
 拦下。**先 `ls` 看真实命名，再写映射。**

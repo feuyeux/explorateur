@@ -1,0 +1,108 @@
+[
+  {
+    "id": "b007", "chapter": 0, "template": "bullets", "hold": 0.5, "kicker": "① 两大开销",
+    "say": "Attention 的开销分两笔：Prefill 的计算量随长度平方涨，Decode 则每生成一个 token 都要重读整份历史 KV。",
+    "caption": "Prefill 计算量随长度平方涨；Decode 每步都要重读整份 KV。",
+    "source": "两大开销 00:02:49–00:03:25",
+    "data": {
+      "title": "Attention 的两大开销",
+      "items": [
+        { "tag": "Prefill", "text": "每个 token 和前面所有 token 算相关度，计算量 O(L²)", "color": "blue" },
+        { "tag": "Decode", "text": "每生成一个 token，都要把整份 KV cache 从显存读一遍", "color": "orange" },
+        { "tag": "差别", "text": "一个卡算力，一个卡显存带宽", "color": "mute" }
+      ]
+    }
+  },
+  {
+    "id": "b008", "chapter": 0, "template": "hero", "hold": 0.45,
+    "say": "Prefill 阶段，每个 token 都要和前面所有 token 算相关性；上下文长度翻倍，计算量就翻四倍。",
+    "caption": "Prefill：长度翻倍，计算量 ×4（O(L²)）。",
+    "source": "两大开销 00:02:49–00:03:25",
+    "data": {
+      "big": "O(L²)", "size": 178, "color": "blue",
+      "title": "Prefill · 计算量",
+      "sub": "上下文长度翻倍 → 计算量 ×4"
+    }
+  },
+  {
+    "id": "b009", "chapter": 0, "template": "hero", "hold": 0.45,
+    "say": "生成阶段贵在带宽：每吐一个 token，所有层的 KV cache 都要从显存完整读一遍。",
+    "caption": "Decode：每吐一个 token，整份 KV cache 重读一遍。",
+    "source": "两大开销 00:02:49–00:03:25",
+    "data": {
+      "big": "O(L)", "size": 178, "color": "orange",
+      "title": "Decode · 显存带宽",
+      "sub": "每吐一个 token，整份 KV cache 重读一遍"
+    }
+  },
+  {
+    "id": "b010", "chapter": 0, "template": "blockGrid", "hold": 0.5, "kicker": "② 存储 · decode",
+    "say": "KV cache 是按层存的：每多一个 token，每一层都要多存一格 K 和 V。",
+    "caption": "KV cache 按层存：每多一个 token，每层都多存一格 K 和 V。",
+    "source": "两大开销 00:03:25–00:04:11",
+    "data": {
+      "cols": 20, "cellW": 40, "cellH": 26, "gap": 6,
+      "topNote": "KV cache：每层一张货架，每多一个 token 多一格",
+      "rows": [
+        { "label": "Layer 1", "fillTo": 7, "fillColor": "blue" },
+        { "label": "Layer 2", "fillTo": 7, "fillColor": "blue" },
+        { "label": "Layer 3", "fillTo": 7, "fillColor": "blue" },
+        { "label": "Layer 4", "fillTo": 7, "fillColor": "blue" },
+        { "label": "Layer 5", "fillTo": 7, "fillColor": "blue" }
+      ],
+      "legend": [
+        { "color": "blue", "label": "已写入的历史 token" },
+        { "color": "mute", "label": "还没写入的格子" }
+      ],
+      "note": "以 Beam 为例：52 层，每层都要存；历史越长，整份就越大"
+    }
+  },
+  {
+    "id": "b011", "chapter": 0, "template": "stats", "hold": 0.5, "kicker": "Beam · 52 层全 Full",
+    "say": "Beam 如果 52 层全是 Full，每个 token 要存 208 KB；放到一百万 token，就是 208 GB。",
+    "caption": "52 层全 Full：每 token 208 KB，1M token 要 208 GB。",
+    "source": "两大开销 00:03:34–00:03:48",
+    "data": {
+      "kind": "cards",
+      "items": [
+        { "value": "208 KB", "label": "每 token 的 KV cache", "sub": "52 层全 Full", "color": "blue" },
+        { "value": "208 GB", "label": "100 万 token 的 KV cache", "sub": "208 KB × 1,000,000", "color": "red" }
+      ],
+      "note": "每多一个 token，每一层都要多存一份 K 和 V"
+    }
+  },
+  {
+    "id": "b012", "chapter": 0, "template": "layers", "hold": 0.55, "kicker": "层间混合",
+    "say": "把 52 层里的 43 层换成滑动窗口，只留 9 层全局注意力，每个 token 立刻降到 36 KB。",
+    "caption": "43 层 SWA + 9 层 global → 36 KB / token。",
+    "source": "两大开销 00:03:34–00:03:48",
+    "data": {
+      "legend": [
+        { "key": "full", "color": "blue", "label": "Full / global Attention" },
+        { "key": "swa", "color": "green", "label": "SWA 滑动窗口" }
+      ],
+      "rows": [
+        { "name": "全 Full（旧）", "badge": "B", "blocks": [{ "key": "full", "n": 52 }], "note": "208 KB / token", "noteColor": "blue" },
+        { "name": "Beam 52 层", "badge": "B", "blocks": [{ "key": "swa", "n": 43 }, { "key": "full", "n": 9 }], "note": "36 KB / token", "noteColor": "green" }
+      ],
+      "note": "100 万 token：208 GB → 36 GB"
+    }
+  },
+  {
+    "id": "b013", "chapter": 0, "template": "bullets", "hold": 0.55, "kicker": "另一个维度",
+    "say": "不过这一期讲的不是 GQA、MLA 或量化，而是另一个维度：每一层到底看哪些 token。",
+    "caption": "GQA、MLA、量化省每格体积；本期讲：每层看哪些 token。",
+    "source": "两大开销 00:04:00–00:04:11",
+    "data": {
+      "title": "省每格体积的招，已经有很多",
+      "active": 3,
+      "items": [
+        { "tag": "GQA", "text": "减少 KV 头数", "color": "blue" },
+        { "tag": "MLA", "text": "K/V 压成低秩潜向量", "color": "blue" },
+        { "tag": "KV 量化", "text": "降低每一格的精度", "color": "green" },
+        { "tag": "本期", "text": "每层「看哪些 token」", "color": "orange" }
+      ],
+      "note": "这几件事可以叠加，不是二选一"
+    }
+  }
+]

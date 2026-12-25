@@ -9,7 +9,7 @@
 ## 0 主题机制（颜色事实源）
 
 全部颜色一律引用 `skills/theme-tokens.css` 的 token——不出现任何散装色值。
-本图主题：**warm-paper**（经用户确认 / match_theme.py 推荐报备）。换主题只换下表 hex，其余一切约定不变。
+本图主题：**warm-paper**（经用户确认 / `feuille theme match` 推荐报备）。换主题只换下表 hex，其余一切约定不变。
 
 | token | warm-paper 值 | 用途 |
 |---|---|---|

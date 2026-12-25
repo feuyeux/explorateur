@@ -70,8 +70,15 @@ pnpm exec feuille grammar render skills/grammar-atlas/assets/example/progressive
 | `core.persona` | 人设契约校验器（`feuille persona validate` 直调） | character-rig + lesson-scene（doctor 班底体检） |
 | `core.themes` | 教学视频垂域主题匹配器（`feuille theme match` 直调） | karaoke + poster |
 | `core.grid` | 帧网格吸附（时长向上吸附到整帧 / 帧数换算） | karaoke + music-annotate |
-| `core.dsp` | 自写 FFT（radix-2 + Bluestein 任意 N）与 WAV 读取 | bgm + music-annotate |
-| `core.feed` | RSS/Atom 容错解析与文本清洗（零 XML 依赖） | ai-daily + objective-news |
+| `core.dsp` | 自写 FFT（radix-2 + Bluestein 任意 N）与 WAV 读写（readWav / wavHeader / writeWav） | bgm + music-annotate + tech-explainer |
+| `core.feed` | RSS/Atom 容错解析、并行抓源与文本清洗（零 XML 依赖） | ai-daily + objective-news |
+| `core.html` | HTML 转义 / 链接抽取 / 东八区日期与 ISO 周号 / 跨平台主模块守卫 | ai-daily + objective-news + grammar-atlas |
+| `core.llm` | OpenAI 兼容网关调用 / `.env` 凭据加载 / JSON 抽取 | ai-daily + objective-news |
+| `core.grounding` | 摘要客观性判定与 12 语种量级/月份精确数字对账 | ai-daily + objective-news |
+| `core.cluster` | 跨源去重聚簇与二元组文本相似度 | ai-daily + objective-news |
+| `core.preview` | HTML 版面 headless 测高、视口亏空补偿、切片截图与产物清理 | ai-daily + objective-news |
+| `core.facts` | 跨产线 facts.json 数字溯源统一抽取（对象 / music-facts/v1 / explainer 数组） | publish-copy + music + explainer + league |
+| `core.section_patch` | 按 `### NN · 语种` 边界整节替换发布文案（幂等，不用行号） | publish-copy + publishing + lesson-scene |
 
 ### infrastructure（与业务无关的底座）
 
@@ -95,16 +102,16 @@ pnpm exec feuille grammar render skills/grammar-atlas/assets/example/progressive
 |---|---|---|
 | `core.grammar` | grammar-atlas | 逐词标注校验、语法对照与离线网页渲染 |
 | `poster` | one-page-poster | 海报产线十条编排（fetch_fonts / assemble / render_poster / render_page / audit_charset / fit_diag / verify_colors / check_overlay / make_covers / measure_korean） |
-| `karaoke` | karaoke-video | 单卡片成片产线编排（gen_tts / build_video / verify_sync / scan_blank） |
+| `karaoke` | karaoke-video | 单卡片成片产线编排（gen_tts / build_video / verify_sync / scan_blank / check_edges） |
 | `storyteller` | storyteller-video | 多幕评书成片产线编排（render_act_frames / assemble_storyteller） |
-| `bgm` | bgm-bed | BGM 床生成（gen_bgm：Lyria realtime + 实测判据） |
+| `bgm` | bgm-bed | BGM 床生成（gen_bgm：Lyria realtime + local_synth 本地离线合成 + 实测判据） |
 | `music` | music-annotate-video | 音乐赏析产线编排（probe 探针 / align 对齐 / build 帧精确装配 / scan_ink 含墨扫描 / source 录音来源台账 / narrate 旁白分段 TTS） |
 | `poetry` | multilingual-video-poetry | 实拍母版线诊断（audio_profile / color_contrast） |
 | `copy` | publish-copy | 发布词自检（check_publish_copy：三平台判据 + --facts 数字溯源） |
 | `publish`（base / login / douyin / xhs / bilibili / collections / veriflive / check_plan / clock） | multilingual-video-publishing | Playwright 发布器本体；对包内其他模块零依赖，自成一体 |
-| `core.lesson` / `core.parse_scene` / `core.scene_schema` / `core.scene_draft` / `core.scene_audio` / `core.section_patch` | lesson-scene | 开坑体检 / scene.md→scene.json / parse-render 之间校验闸门 / 创意→草稿 / 场景课 TTS 语音线（timeline.json + 逐行 mp3）/ 按节头整节替换 |
+| `core.lesson` / `core.parse_scene` / `core.scene_schema` / `core.scene_draft` / `core.scene_audio` | lesson-scene | 开坑体检 / scene.md→scene.json / parse-render 之间校验闸门 / 创意→草稿 / 场景课 TTS 语音线（timeline.json + 逐行 mp3） |
 
-> 技能目录保存说明、模板、示例和专用脚本。共享实现放入 packages 并登记归属。AI 日报与联赛周报等独立脚本随技能维护。
+> 技能目录保存说明、模板、示例和专用脚本。共享实现放入 packages 并登记归属。AI 日报、12 语客观新闻、技术图解解说与联赛周报等独立脚本随技能维护（其单测均已挂进 `pnpm verify`）。
 
 ## 使用
 

@@ -72,3 +72,43 @@ export function probeDuration(path: string): number {
   )
   return Number.parseFloat(out.trim())
 }
+
+export interface MediaProbe {
+  format?: { duration?: string; [k: string]: unknown }
+  streams?: Array<{
+    codec_type?: string
+    codec_name?: string
+    width?: number
+    height?: number
+    duration?: string
+    nb_frames?: string
+    r_frame_rate?: string
+    avg_frame_rate?: string
+    sample_rate?: string
+    channels?: number
+    [k: string]: unknown
+  }>
+}
+
+/** ffprobe 取完整 format + streams JSON（全仓唯一入口）。 */
+export function probeStreams(path: string): MediaProbe {
+  const ffprobe = requireTool(resolveFfprobe(), "ffprobe")
+  const out = execFileSync(
+    ffprobe,
+    ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", path],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  )
+  return JSON.parse(out) as MediaProbe
+}
+
+/** ffprobe 逐包计数视频流总帧数（不信容器头估算）。 */
+export function probeVideoFrames(path: string): number {
+  const ffprobe = requireTool(resolveFfprobe(), "ffprobe")
+  const out = execFileSync(
+    ffprobe,
+    ["-v", "error", "-select_streams", "v:0", "-count_packets",
+      "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  )
+  return Number.parseInt(out.trim(), 10)
+}

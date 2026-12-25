@@ -25,7 +25,7 @@
 //     矮一截，?verify=1 的每个词框都错位。
 //
 // Usage（在海报项目目录里跑）：
-//   feuille poster page-dump dump <file.html> <out.txt> [w] [h]
+//   feuille poster render-page dump <file.html> <out.txt> [w] [h]
 //   feuille poster render-page render <file.html> <query|-> <out.png> <w> <h> <scale>
 // query 是 "?" 后面的部分（如 "fmt=T"）；无 query 传 "-"。
 import { spawnSync } from 'node:child_process'

@@ -119,7 +119,7 @@ directories.
   行 + `per-cell auto-fit` 注释）——项目的追加 CSS 改掉锚文本就**静默失效**
   （规则进文件不进样式表，ep02 封面按海报原尺寸渲染）。两类可靠做法：① 注入
   后探针断言（`getComputedStyle` 上 `.poster.lc` 的 width 真的变了）；② 项目
-  自包含生成封面源（fruit-vocab-series 的 build_episode，不走 make-covers）。
+  自包含生成封面源（`series/fruit-vocab-series/build_episode.mjs`，见 `multilingual-series`，不走 make-covers）。
 
 ## Workflow
 

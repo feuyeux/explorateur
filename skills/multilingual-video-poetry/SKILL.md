@@ -161,8 +161,10 @@ feuille poetry color-contrast \
 结构雷同本身就是异常信号。开头方式、段落长度、标签都要逐条错开。
 抽帧用**无字幕母版**，不要用已烧字幕的成片，否则封面上一屏挤两层字。
 
-## 参考实现里的可复用文件
+## 参考样例数据
 
-`assets/example/`：`配文.py`（文案单一事实源）、`季节与译文.py`（季词/译文/配色）、
-`build_voice.py`（TTS 校窗）、`subtitles.py`（三层字幕 + 烧录）、
-`mix.py`（混音挂载）、`封面.py`（封面）。历史运行顺序与换主题的坑见该目录的 `README.md`。
+`assets/example/` 保留《春夏秋冬》项目的数据事实源：`朗诵.md`（12 语种诗稿正文）、
+`小红书文案.md`（24 条发布文案样本）、`season-colors.json`（四季配色与对比度基准，供
+`@feuille/poetry` `color_contrast` 读取）。原 Python 管线脚本已全量归流为
+`@feuille/core`（`tts` / `audio` / `textlayer` / `covers` / `compose`）与
+`@feuille/poetry`，不再留存过时的 `.py` 脚本。

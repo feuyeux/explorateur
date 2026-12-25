@@ -22,28 +22,17 @@ import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync } from 'node
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
+import { decodeEntities } from '../../../packages/core/src/feed.ts'
+import { extractLinks as linksOf, isMainModule } from '../../../packages/core/src/html.ts'
 import { esc } from './render.mjs'
 import { renderWeeklyIndex, renderWeeklySection } from './render_weekly.mjs'
 import { grounded } from './curate.mjs'
 import { metaPerspective } from './content.mjs'
+import { HEAT } from './weekly.mjs'
 
 const PLACEHOLDERS = ['待补', 'TODO', 'FIXME', 'Lorem ipsum', 'undefined', 'NaN', '[object Object]']
 const EMPTY_MARK = '本版这周没有通过数字对账的主线'
 const LEAD_EMPTY_MARK = '本期头条没有通过数字对账'
-
-function decodeEntities(s) {
-  return String(s)
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
-}
-
-function linksOf(html) {
-  const out = []
-  const re = /href="([^"]+)"/g
-  let m
-  while ((m = re.exec(html)) !== null) out.push(decodeEntities(m[1]))
-  return out
-}
 
 /** 台账里的条目 → 素材文本（标题 + 摘要）。 */
 function materialOf(it) {
@@ -141,7 +130,7 @@ export function checkWeekly(outDir) {
     metaHits.length ? `${metaHits.length} 块：${metaHits.slice(0, 2).map((b) => `${b.kind}:${metaPerspective(b.text).id}`).join(' | ')}` : '')
 
   // ── 5b. 归纳里不许出现社区热度 ──
-  const heatBlocks = blocks.filter((b) => /下载量|下载次数|\d+\s*次下载|点赞|评论数|stars?\b/i.test(b.text))
+  const heatBlocks = blocks.filter((b) => HEAT.test(b.text))
   add(heatBlocks.length === 0, '归纳不写社区热度（下载/点赞/评论）',
     heatBlocks.length ? `${heatBlocks.length} 块：${heatBlocks.slice(0, 2).map((b) => b.kind).join(' | ')}` : '')
 
@@ -150,7 +139,7 @@ export function checkWeekly(outDir) {
   const badNums = nums.filter((n) => {
     const it = byId.get(n.items?.[0])
     if (!it) return true
-    if (/下载量|下载次数|\d+\s*次下载|点赞|评论数|stars?\b/i.test(`${n.label} ${n.text}`)) return true
+    if (HEAT.test(`${n.label} ${n.text}`)) return true
     return !grounded(`${n.value} ${n.text}`, materialOf(it)).ok
   })
   add(badNums.length === 0, '数字卡片有出处且不是社区热度',
@@ -531,7 +520,7 @@ export function selftest() {
   return { ok: failed.length === 0, lines }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const r = selftest()
   for (const l of r.lines) console.log(l)
   process.exit(r.ok ? 0 : 1)

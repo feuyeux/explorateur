@@ -66,7 +66,7 @@ description: >
    不合格改图重来，**不改提示词红线**；确需改约定的（如换主题），回 Stage 1
    重走确认。
 
-## 复用幂等（AGENTS.md 纪律 13/23）
+## 复用幂等（AGENTS.md 纪律 13）
 
 - **Stage 1 重跑**：`prompts/<word>-vocab-infographic/prompt.md` 已存在时不
   静默覆盖——先把新起草稿与现存文件 diff，报差异清单，用户确认哪版为准后再落盘
@@ -75,8 +75,7 @@ description: >
   提示词两次出图不会逐字节一致——本线的幂等不靠文件字节，靠提示词 §8 红线
   逐条可对账；所以提示词是唯一值得锁定的产物。
 - **落位（AGENTS.md「内容产物落位」）**：本轮的提示词草稿写到项目根下的 `prompts/<word>-vocab-infographic/prompt.md`——项目根是 `examples/<项目名>/`（不入库）。**不要写进仓库根顶层**。唯一的例外是随 git 版本化的模板与样例，它们在 `assets/template/` 与 `assets/example/`。
-- **样例不是活实例**：`assets/example/` 下是**冻住的参考稿**（`strawberry` + 九大艺术系列 9 个词，各含横竖两版），逐字核过，起草后拿它逐项对账。**它们与任何活实例之间没有同步义务**——曾经有一条「双副本必须逐字节一致、机检在 `verify_skill_scripts.py`」的约定，而那个脚本已随 Python 退役删除、草稿也已迁出仓库，所以那条约定在 2026-10-21 一并撤掉。**别为了满足一条不存在的机检去改文件。**
-- **为什么这 9 个词进了 assets 而不是 examples**：它们是**已过审的系列样例**（九大艺术，2026-10-13 人审过），会被反复拿来对账，性质是「以后还会被复用」⇒ 按落位口径属资产、随 git 版本化。一次性的下一轮新词仍走 `examples/<项目名>/`，不入库。这批文件原先堆在 `prompts/` 顶层（AGENTS.md 里明令禁止的第三处），2026-10-21 按上图口径归位，**内容一字未改**。
+- **样例不是活实例**：`assets/example/` 下是冻住的参考稿（`strawberry/prompt.md` + `01_painting/prompt.md` 及九大艺术词表汇总 `nine-arts-wordlist.md`），起草后拿它逐项对账。
 
 ## 边界
 
@@ -93,7 +92,7 @@ description: >
   （多幕评书）
 - 实拍视频母版 → `video-generation`（那是视频线；本 skill 出的是静态图）
 - 多词词卡册、整课课件 → `lesson-scene`
-- 系列化的批量成片（每集多种、多集连播的词汇系列视频）→ `fruit-vocab-series`
+- 系列化的批量成片（美食/水果/短语句式等多集 12 语种系列视频）→ `multilingual-series`
 - 出图本身走用户级图像 skill，本 skill 不拥有任何生图调用代码
 
 ## 代码归属
@@ -105,7 +104,7 @@ description: >
 ## Resources
 
 - `assets/template/prompt_template.md` — 提示词骨架（布局 / 着色 / 红线全钉死，含全部占位符与填写说明）
-- `assets/example/` — 冻住的参考稿：`strawberry/`（草莓）+ 九大艺术（`01_painting` / `02_sculpture` / `03_architecture` / `04_music` / `05_literature` / `06_dance` / `07_theatre` / `08_cinema` / `09_video-games`），每词 `prompt.md`（横版）+ `prompt_vertical.md`（竖版），起草后逐项对账用
+- `assets/example/` — 冻住的参考稿：`strawberry/prompt.md` + `01_painting/prompt.md`（横版完整工作样例）+ `nine-arts-wordlist.md`（九大艺术过审词表索引；竖版按模板改画幅即可，不重复存 9 份仅差 3 行的副本）
 - `skills/theme-tokens.css` — 5 套主题 token，颜色的唯一事实源
 - `pnpm exec feuille theme match <词>` — 按词自动推荐主题（`@feuille/core/themes`）
 - `languages/*/manifest.json` — 语种集合与 order/tier 的事实源

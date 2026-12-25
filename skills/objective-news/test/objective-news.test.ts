@@ -1,7 +1,7 @@
 // objective-news.test.ts —— 12 语客观新闻产线的门禁（挂进 `pnpm verify`）
 //
 // 覆盖：
-//   1. 判据反向验证（check_news selftest：好数据放行 + 16 个凿洞逐个被抓）
+//   1. 判据反向验证（check_news selftest：好数据放行 + 15 个凿洞逐个被抓）
 //   2. 信源注册表 lint（12 语顺序、locale 有 manifest、每国 ≥1 源、立场合法、id 唯一）
 //   3. 抓取层（夹具喂入，不联网）：时窗 24h / GNews 标题清洗 / 失败 count=null
 //   4. 客观性判据：数字对账、信源视角判定、留白口径
@@ -11,14 +11,15 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { selftest, checkNews } from '../scripts/check_news.mjs'
+import { selftest } from '../scripts/check_news.mjs'
 import {
-  LANGUAGE_ORDER, LANGUAGES, COUNTRIES, SOURCES, SOURCE_BY_ID,
+  LANGUAGE_ORDER, LANGUAGES, COUNTRIES, SOURCES,
   STANCE_LABEL, sourcesOf, languageEditions,
 } from '../scripts/sources.mjs'
-import { fetchAll, cleanGnewsTitle, normalize } from '../scripts/fetch.mjs'
+import { fetchAll, cleanGnewsTitle } from '../scripts/fetch.mjs'
 import { metaPerspective, degenerate, usableMaterial, displaySummaries, grounded } from '../scripts/objectivity.mjs'
 import { clusterItems, sameStory, scoreCluster } from '../scripts/cluster.mjs'
+import { renderEdition } from '../scripts/render.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..', '..')
@@ -235,5 +236,26 @@ describe('聚类纯函数', () => {
     expect(scoreCluster(fresh, { now: Date.parse('2026-12-21T11:00:00Z') })).toBeGreaterThan(scoreCluster(stale, { now: Date.parse('2026-12-21T11:00:00Z') }))
   })
 
+  test('高权重条目取代代表时，原代表进 also 且新代表不重复出现在 also', () => {
+    const items = [
+      { ...base, id: 's1:1', sourceId: 's1', sourceName: 'Low', url: 'https://a/1', title: 'Senate approves budget bill after long debate', weight: 0.5 },
+      { ...base, id: 's2:1', sourceId: 's2', sourceName: 'High', url: 'https://b/1', title: 'Senate approves budget bill after long debate', weight: 1.5 },
+    ]
+    const { clusters } = clusterItems(items)
+    expect(clusters).toHaveLength(1)
+    expect(clusters[0].sourceId).toBe('s2')
+    expect(clusters[0].also.map((a) => a.sourceId)).toEqual(['s1'])
+  })
 
+  test('renderEdition 注入 languages/*/manifest.json 的 fontCss 字体栈', () => {
+    const html = renderEdition(
+      { date: '2026-12-21', windowHours: 24, nowMs: Date.parse('2026-12-21T12:00:00Z') },
+      {
+        langId: 'ar', locale: 'ar-SA', nativeName: 'العربية', pageFile: 'news-ar-SA.html',
+        counts: { items: 0, sourcesOk: 0, sourcesTotal: 0 }, countries: [], sources: [],
+      },
+    )
+    const arManifest = JSON.parse(readFileSync(join(ROOT, 'languages', 'ar-SA', 'manifest.json'), 'utf8'))
+    expect(html).toContain(`font-family:${arManifest.fontCss}`)
+  })
 })

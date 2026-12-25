@@ -21,7 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { audit_charset } from '../../packages/poster/src/index.ts'
+import { convergeFonts } from '../_shared/glyphs.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const USINE = resolve(here, '..', '..')
@@ -384,25 +384,6 @@ const GOOGLE = {
 }
 const fontsPath = join(OUT, 'fonts.json')
 const spec = Object.keys(FAMILY_CLASSES).map((family) => ({ family, google: GOOGLE[family], text: '', classes: FAMILY_CLASSES[family] }))
-writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-
-for (const src of [join(OUT, 'poster_src.html'), join(OUT, 'video_src.html'), join(OUT, 'cover_src.html')]) {
-  for (let round = 0; round < 20; round++) {
-    const [missing] = audit_charset.check(src, fontsPath)
-    if (missing.length === 0) break
-    for (const { fam, ch } of missing) {
-      const e = spec.find((x) => x.family === fam)
-      if (e && !e.text.includes(ch)) e.text += ch
-    }
-    writeFileSync(fontsPath, JSON.stringify(spec, null, 1) + '\n', 'utf8')
-  }
-  const [missing, counts] = audit_charset.check(src, fontsPath)
-  if (missing.length > 0) {
-    console.error(`✖ 字体子集未收敛：${src}`)
-    for (const m of missing.slice(0, 20)) console.error(`  ${m.fam}: '${m.ch}' ${m.code}`)
-    process.exit(1)
-  }
-  console.log(`${src.split(/[\\/]/).pop()}：子集收敛 ${JSON.stringify(counts)}`)
-}
+convergeFonts([join(OUT, 'poster_src.html'), join(OUT, 'video_src.html'), join(OUT, 'cover_src.html')], fontsPath, spec, { maxRounds: 20 })
 
 console.log(`✔ built ep${EPISODE} ${ep.slug} → ${OUT}`)

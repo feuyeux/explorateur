@@ -73,6 +73,8 @@ description: >
   （实拍母版驱动的成片）
 - 海报/卡片驱动或说书人立绘驱动��成片（画面是渲染的，不碰视频模型）→
   `karaoke-video`（单卡片）/ `storyteller-video`（多幕评书）
+- 技术图解 / 盘点解说视频（HTML 舞台 + TTS 旁白 + 章节条，不碰实拍素材）→
+  `tech-explainer-video`
 - 生成 BGM 床 / 定床位 → `bgm-bed`
 - 做海报、字体子集、逐字着色 → `one-page-poster`
 - 生成图片 / 语音 / 音乐 → 不归本 skill（用 mcode-tools 对应工具）

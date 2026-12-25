@@ -9,10 +9,11 @@
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { argv as coreArgv, html as coreHtml } from '../../../packages/core/src/index.ts'
 import { SECTIONS, sectionById } from './sources.mjs'
 import { curate, gatewayConfig } from './curate.mjs'
 import { fmtDate } from './render.mjs'
-import { pickWeekly, synthesizeWeekly, weeklyScore, materialsOf } from './weekly.mjs'
+import { pickWeekly, synthesizeWeekly, weeklyScore } from './weekly.mjs'
 import { renderWeeklyIndex, renderWeeklySection } from './render_weekly.mjs'
 import { checkWeekly } from './check_weekly.mjs'
 
@@ -136,7 +137,8 @@ export async function buildWeeklyIssue({ clusters, filtered, sourceReports, kept
     filtered: filtered.length,
   }
 
-  const issueNo = Number(argIssue() ?? 0) || isoWeek(now)
+  const issueNo = Number(coreArgv.argValue(process.argv, '--issue') ?? 0)
+    || Number(coreHtml.isoWeek(new Date(now)).split('-W')[1])
   const report = {
     edition: 'weekly',
     issueNo,
@@ -215,20 +217,4 @@ export async function buildWeeklyIssue({ clusters, filtered, sourceReports, kept
   console.log(`[周报] 完成 → ${outDir}`)
   console.log(`[周报] 头版 + ${sections.length} 个栏目版（成稿 ${counts.stories} 条 / 收录 ${counts.items} 条）`)
   return { ok: true }
-}
-
-/** 期号可用 --issue 覆盖（装配层不解析参数，由 build_daily 传环境）。 */
-function argIssue() {
-  const i = process.argv.indexOf('--issue')
-  return i >= 0 ? process.argv[i + 1] : null
-}
-
-/** ISO 周号（周一起算，与 build_daily 的口径一致）。 */
-function isoWeek(now) {
-  const d = new Date(now)
-  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  const day = t.getDay() || 7
-  t.setDate(t.getDate() + 4 - day)
-  const yearStart = new Date(t.getFullYear(), 0, 1)
-  return Math.ceil(((t - yearStart) / 86400_000 + 1) / 7)
 }

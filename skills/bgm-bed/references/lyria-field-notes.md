@@ -141,7 +141,7 @@ rate_mismatch_bpm = detected / (48000/44100)   或   detected * (48000/44100)
 gain = 10 ^ ((旁白实测 RMS dBFS − 目标低多少 dB − 床实测 RMS dBFS) / 20)
 ```
 
-实例：旁白 −18.2 dBFS、目标低 16 dB、床 −14.3 dBFS → `gain 0.1012`。
+实例：旁白 −18.2 dBFS、目标低 16 dB、床 −14.3 dBFS → `gain 0.1012`（注：此为早期实船算例；现行短片产线已将目标床位收紧到 22 dB，见 `SKILL.md`）。
 换床就重算；手改 `gain` 之后**没有任何东西会告诉你它错了**。
 
 **量旁白电平**：从 TTS 的真实语音区间量（`tokens[0].start` 到末 token 结束），

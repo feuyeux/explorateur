@@ -8,11 +8,10 @@
 //
 // 跑法：node series/phrase-series/make_facts.mjs --project examples/frexpr --episode 1
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 
-const here = dirname(fileURLToPath(import.meta.url))
+import { probeDuration as dur, probeImageSize as size } from '../_shared/media.mjs'
+
 function arg(name, dflt) {
   const i = process.argv.indexOf('--' + name)
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : dflt
@@ -21,17 +20,6 @@ const PROJECT = resolve(arg('project', 'examples/frexpr'))
 const EPISODE = Number(arg('episode', '1'))
 const EP = 'ep' + String(EPISODE).padStart(2, '0')
 const OUT = join(PROJECT, EP)
-
-const probe = (p, entries) => {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', entries, '-of', 'csv=p=0', p], { encoding: 'utf8' })
-  return r.status === 0 ? r.stdout.trim() : ''
-}
-const size = (p) => {
-  const s = probe(p, 'stream=width,height')
-  const [w, h] = s.split(',').map(Number)
-  return [w, h]
-}
-const dur = (p) => Number(probe(p, 'format=duration'))
 
 const data = JSON.parse(readFileSync(join(PROJECT, 'data', 'expr.json'), 'utf8'))
 const ep = data.episodes.find((e) => e.episode === EPISODE)

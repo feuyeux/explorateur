@@ -6,92 +6,14 @@
 //
 // 标题一律用原文标题，不经模型（避免改写标题带来的立场/事实偏移）。
 //
-// 网关：仓库根 `.env`（缺省回落到 `config/.env`）的 LLM_FUYAO_*，OpenAI 兼容
-// /chat/completions；环境变量优先于文件。凭据不落盘、不进日志。
-import { readFileSync, existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
+// 网关：仓库根 `.env` 的 LLM_FUYAO_*，OpenAI 兼容 /chat/completions（底层由 @feuille/core llm 提供）。
 import { normalizeQuotes } from '../../../packages/core/src/feed.ts'
+import {
+  loadDotEnv as loadEnv, gatewayConfig, chat, chatWithRetry, extractJsonArray,
+} from '../../../packages/core/src/llm.ts'
 import { degenerate, metaPerspective, usableMaterial, grounded } from './objectivity.mjs'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const REPO = resolve(here, '..', '..', '..')
-
-/** 从仓库根 .env 读凭据；根 .env 不存在时回落到 config/.env。 */
-export function loadEnv() {
-  const p = existsSync(join(REPO, '.env')) ? join(REPO, '.env') : join(REPO, 'config', '.env')
-  if (!existsSync(p)) return {}
-  const out = {}
-  for (const line of readFileSync(p, 'utf8').split('\n')) {
-    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line)
-    if (!m) continue
-    out[m[1]] = m[2].replace(/^["']|["']$/g, '')
-  }
-  return out
-}
-
-/** 网关配置：环境变量优先于文件。默认模型 fuyao-coding（同 ai-daily）。 */
-export function gatewayConfig(env = loadEnv()) {
-  const base = process.env.LLM_FUYAO_BASE_URL || env.LLM_FUYAO_BASE_URL
-  const key = process.env.LLM_FUYAO_API_KEY || env.LLM_FUYAO_API_KEY
-  const model = process.env.LLM_FUYAO_MODEL || env.LLM_FUYAO_MODEL || 'fuyao-coding'
-  return { base, key, model, available: Boolean(base && key) }
-}
-
-export async function chat(cfg, messages, { maxTokens = 4096, temperature = 0.2, timeoutMs = 240_000, extraBody = null } = {}) {
-  if (!cfg.available) throw new Error('gateway unavailable')
-  const ac = new AbortController()
-  const timer = setTimeout(() => ac.abort(), timeoutMs)
-  try {
-    const body = { model: cfg.model, messages, max_tokens: maxTokens, temperature }
-    // vLLM 的思维链开关：开着时 reasoning token 会吃光 max_tokens（实测 2026-12-21：
-    // 10 条一批 + 4096 额度 → 9/12 批 content 为空；关掉后 reasoning_tokens=0，正常出 JSON）
-    if (extraBody) Object.assign(body, extraBody)
-    const res = await fetch(`${cfg.base.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      signal: ac.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) throw new Error(`gateway HTTP ${res.status}`)
-    const data = await res.json()
-    const content = data?.choices?.[0]?.message?.content
-    if (typeof content !== 'string' || !content.trim()) throw new Error('gateway returned empty content')
-    return content
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-export async function chatWithRetry(cfg, messages, opts = {}, retries = 1) {
-  let lastErr
-  for (let i = 0; i <= retries; i++) {
-    try {
-      return await chat(cfg, messages, opts)
-    } catch (e) {
-      lastErr = e
-      if (i < retries) await new Promise((r) => setTimeout(r, 1500))
-    }
-  }
-  throw lastErr
-}
-
-export function extractJsonArray(text) {
-  if (typeof text !== 'string') return null
-  let t = text.trim()
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(t)
-  if (fence) t = fence[1].trim()
-  const start = t.indexOf('[')
-  const end = t.lastIndexOf(']')
-  if (start < 0 || end <= start) return null
-  try {
-    const v = JSON.parse(t.slice(start, end + 1))
-    return Array.isArray(v) ? v : null
-  } catch {
-    return null
-  }
-}
+export { loadEnv, gatewayConfig, chat, chatWithRetry, extractJsonArray }
 
 const LANG_HINT = {
   en: 'English', de: 'German (Deutsch)', fr: 'French (Français)', es: 'Spanish (Español)',

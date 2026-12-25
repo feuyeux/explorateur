@@ -153,3 +153,175 @@ export function itemId(sourceId: string, url: string): string {
  * 展示层的截断另算（见 render.mjs 的 clip）。
  */
 export const SUMMARY_CAP = 800
+
+// ─────────────────────────────────────────────────────── 通用并行抓源引擎
+
+export const DEFAULT_FETCH_TIMEOUT_MS = 20_000
+
+export function errText(e: unknown): string {
+  const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } } | null
+  if (err?.name === 'AbortError') return 'timeout'
+  const msg = err?.message ?? String(e)
+  const code = err?.cause?.code ?? err?.cause?.message
+  return code && !msg.includes(code) ? `${msg} (${code})` : msg
+}
+
+export type TextFetcher = (url: string) => Promise<{ text: string; contentType: string }>
+
+export async function fetchWithTimeout(
+  url: string,
+  opts: { timeoutMs?: number; headers?: Record<string, string> } = {},
+): Promise<{ text: string; contentType: string }> {
+  const { timeoutMs = DEFAULT_FETCH_TIMEOUT_MS, headers = {} } = opts
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, {
+      signal: ac.signal,
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'feuille-feed/1.0 (+https://local)',
+        Accept: 'application/rss+xml, application/atom+xml, application/xml, application/json, text/xml;q=0.9, */*;q=0.5',
+        ...headers,
+      },
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return { text: await res.text(), contentType: res.headers.get('content-type') ?? '' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** 单源抓取：瞬时网络抖动重试一次，两次仍失败则抛出。 */
+export async function fetchOneWithRetry(
+  url: string,
+  fetcher: TextFetcher = (u) => fetchWithTimeout(u),
+  opts: { retries?: number; retryDelayMs?: number } = {},
+): Promise<{ text: string; contentType: string }> {
+  const { retries = 1, retryDelayMs = 800 } = opts
+  let lastErr: unknown
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await fetcher(url)
+    } catch (e) {
+      lastErr = e
+      if (i < retries) await new Promise((r) => setTimeout(r, retryDelayMs))
+    }
+  }
+  throw lastErr
+}
+
+export interface SourceStatus {
+  id: string
+  name: string
+  url: string
+  ok: boolean
+  count: number | null
+  error: string | null
+  droppedUndated?: number
+  [extra: string]: unknown
+}
+
+export interface FetchSourcesOptions<S extends { id: string; name: string; url: string }, T> {
+  windowHours?: number
+  now?: number
+  futureSkewMs?: number
+  allowUndated?: boolean
+  emptyIsError?: boolean
+  maxItemsPerSource?: number
+  fetcher?: TextFetcher
+  retries?: number
+  retryDelayMs?: number
+  resolveUrl?: (src: S, cutoffSec: number) => string
+  parseSource?: (src: S, text: string, contentType: string) => FeedEntry[]
+  buildItem: (raw: FeedEntry, src: S) => T | null
+  extraStatus?: (src: S) => Record<string, unknown>
+}
+
+/**
+ * 并行抓全部信源：单源失败绝不拖垮整批，失败计 `ok: false, count: null`（纪律 8/16）。
+ */
+export async function fetchSources<S extends { id: string; name: string; url: string }, T>(
+  sources: readonly S[],
+  opts: FetchSourcesOptions<S, T>,
+): Promise<{ items: T[]; sources: SourceStatus[] }> {
+  const {
+    windowHours = 24,
+    now = Date.now(),
+    futureSkewMs = 60 * 60_000,
+    allowUndated = false,
+    emptyIsError = false,
+    maxItemsPerSource = 0,
+    fetcher = (u) => fetchWithTimeout(u),
+    retries = 1,
+    retryDelayMs = 800,
+    resolveUrl = (s) => s.url,
+    parseSource = (_s, text) => parseFeed(text),
+    buildItem,
+    extraStatus = () => ({}),
+  } = opts
+
+  const defaultCutoffMs = now - windowHours * 3600_000
+  const maxFutureMs = now + futureSkewMs
+  const items: T[] = []
+  const statuses: SourceStatus[] = []
+
+  const results = await Promise.all(sources.map(async (src) => {
+    const srcWindowH = (src as unknown as { windowHours?: number }).windowHours ?? windowHours
+    const cutoffMs = now - srcWindowH * 3600_000
+    const cutoffSec = Math.floor(cutoffMs / 1000)
+    const url = resolveUrl(src, cutoffSec)
+    const extra = extraStatus(src)
+    try {
+      const { text, contentType } = await fetchOneWithRetry(url, fetcher, { retries, retryDelayMs })
+      const raw = parseSource(src, text, contentType)
+      if (emptyIsError && raw.length === 0) {
+        return {
+          status: { id: src.id, name: src.name, url: src.url, ...extra, ok: false, count: null, error: 'empty-feed' } as SourceStatus,
+          items: [] as T[],
+        }
+      }
+      let droppedUndated = 0
+      const kept: T[] = []
+      const srcCap = (src as unknown as { maxItems?: number }).maxItems ?? maxItemsPerSource
+      for (const r of raw) {
+        if (!r.publishedAt) {
+          if (!allowUndated) { droppedUndated++; continue }
+        } else {
+          const ts = Date.parse(r.publishedAt)
+          if (Number.isNaN(ts)) {
+            if (!allowUndated) { droppedUndated++; continue }
+          } else if (ts < (srcWindowH ? cutoffMs : defaultCutoffMs) || ts > maxFutureMs) {
+            continue
+          }
+        }
+        const built = buildItem(r, src)
+        if (!built) continue
+        kept.push(built)
+        if (srcCap > 0 && kept.length >= srcCap) break
+      }
+      return {
+        status: {
+          id: src.id, name: src.name, url: src.url, ...extra,
+          ok: true, count: kept.length, error: null,
+          ...(droppedUndated > 0 ? { droppedUndated } : {}),
+        } as SourceStatus,
+        items: kept,
+      }
+    } catch (e) {
+      return {
+        status: {
+          id: src.id, name: src.name, url: src.url, ...extra,
+          ok: false, count: null, error: errText(e),
+        } as SourceStatus,
+        items: [] as T[],
+      }
+    }
+  }))
+
+  for (const r of results) {
+    statuses.push(r.status)
+    items.push(...r.items)
+  }
+  return { items, sources: statuses }
+}

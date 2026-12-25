@@ -367,12 +367,7 @@ export function gapVerdict(gap: number, minGap: number, season: string): string 
     + `——该季彩字会先失效，压深字色或压暗底色后再量`
 }
 
-/** 季色默认值：读归档的 季节与译文.py、解析 `SEASON_COLOR` 字面量。
- *
- * Python 原版 `import 季节与译文`（执行归档模块）；TS 复刻为解析同一份文件的
- * 字面量——归档 .py 是**数据资产**（P7 清场不删 assets/example），机制换了、
- * 事实源没换。先取入库归档副本（assets/example），再退到本机工作目录
- * （examples/sijijie，不入库）——fresh clone 上只有前者。 */
+/** 季色默认值：优先读归档数据 `season-colors.json`，回落本机工作目录旧版 `季节与译文.py`。 */
 export function seasonColorsFromArchive(): Record<string, string[]> | null {
   const here = dirname(fileURLToPath(import.meta.url))
   const cands = [
@@ -380,6 +375,11 @@ export function seasonColorsFromArchive(): Record<string, string[]> | null {
     resolve(here, '../../../examples/sijijie'),
   ]
   for (const cand of cands) {
+    const jf = join(cand, 'season-colors.json')
+    if (existsSync(jf)) {
+      const parsed = JSON.parse(readFileSync(jf, 'utf8')) as Record<string, string[]>
+      if (Object.keys(parsed).length) return parsed
+    }
     const f = join(cand, '季节与译文.py')
     if (!existsSync(f)) continue
     const m = /SEASON_COLOR\s*=\s*\{([\s\S]*?)\n\}/.exec(readFileSync(f, 'utf8'))

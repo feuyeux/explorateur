@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "slug": "tech-explainer-video-2026",
+    "title": "没有一家还在每层用 Full Attention：2026 开源模型注意力盘点",
+    "fps": 30,
+    "width": 1920,
+    "height": 1080,
+    "tts": { "voice": "zh-CN-YunxiNeural", "rate": "+8%", "pitch": "+0Hz" }
+  },
+  "chapters": [
+    { "id": "cost", "label": "两大开销" },
+    { "id": "save", "label": "怎样省" },
+    { "id": "swa", "label": "Sliding Window" },
+    { "id": "linear", "label": "Linear" },
+    { "id": "sparse", "label": "Sparse / Com…" },
+    { "id": "minimax", "label": "MiniMax" },
+    { "id": "compare", "label": "横向对比" },
+    { "id": "divide", "label": "中美分化" },
+    { "id": "moe", "label": "MoE" },
+    { "id": "depth", "label": "深度" },
+    { "id": "outro", "label": "结论" }
+  ]
+}
