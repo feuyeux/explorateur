@@ -213,7 +213,7 @@ WebGL 不可用时自动换成 2D 列表 `gl3Fallback`。`yaw` 直接给地球�
 
 ## 从 0 到成片的顺序（写作纪律）
 
-0. **先读 [references/narrative-craft.md](references/narrative-craft.md)**：事实是地基，在它之上只做加法叠三层——**脉络性**（一条主线串起全篇、前后有因果、收尾回扣开场）、**趣味性**（反差 / 悬念 / 一个记得住的类比）、**实例性**（至少一个具体到能被复述的例子：一个词、一次翻译、一个地名、一串后缀）。不为故事改数字；每加一个新数字，同步进 `facts.json`；
+0. **先读 [references/narrative-craft.md](references/narrative-craft.md)**：事实是地基，在它之上只做加法叠三层——**脉络性**（一条主线串起全篇、前后有因果、收尾回扣开场）、**趣味性**（反差 / 悬念 / 一个记得住的类比）、**实例性**（至少一个具体到能被复述的例子：一个词、一次翻译、一个地名、一串后缀）。不为故事改数字；每加一个新数字，同步进 `facts.json`。**硬纪律：严禁任何存在甚至疑似 AI 味的脚本（`say` / `caption` / `kicker` / `title`），必须是日常说话的方式**——见 `narrative-craft.md` §0.5（禁「不是……而是……」「你以为……偏偏相反」「画上句号 / 踏上旅程 / 魔法 / 震撼」等套话与排比口号；出声读一遍不像朋友聊天就打回重写）；
 1. **先定章节表**（≤12 章，每章 4–12 条 beat，章节标签 ≤6 个汉字以放进 11 段等宽条）；章节名尽量写成读者会记住的那句判断，而不是中性名词（「切一拍」优于「音节文字」）；
 2. **先写 `say` 再挑模板**：一条 `say` 只讲一件事、带一个数字或一个判断；`caption` 是它能上屏的浓缩版（把 `say` 里的口语词换掉，数字保留）；开头 3 条内抛出「钩子问题」，每条尽量落在具体人/事上；
 3. **每个数字进 `facts.json`**：`value` 必须逐字出现在引用 beat 的 `say` 或 `caption` 或 `data` 的 JSON 文本里；`source` 写时间戳/出处；
@@ -223,6 +223,20 @@ WebGL 不可用时自动换成 2D 列表 `gl3Fallback`。`yaw` 直接给地球�
 7. **正式出片** → 看机检报告 → **人眼抽帧**（`frames/chapter-*.jpg` + `build/beats/<id>/hold.png`，3D beat 必须逐张看标签是否重叠/淡出）→ 改 → 增量重渲。
 
 踩坑与实测（含源片拆解、时间线、缓存命中、耗时）见 [references/production-playbook.md](references/production-playbook.md)。
+
+## 外部 Google 服务与优雅降级（可选增强，不卡主干）
+
+主干管线默认零外部付费 API 也能独立出片。涉及电影级视觉、配乐或稿件复核时，遵循「**Google 服务可用优先用，不可用立即按表降级，绝不把整条产线卡死**」原则（实测：Google AI Pro 网页端额度 ≠ AI Studio API Key 付费额度，Free Tier key 生图常见 `limit: 0`，内置生图亦可能 `HTTP 503 No capacity`）：
+
+| 能力 | 首选（Google 服务可用） | 常见不可用信号 | 替代 / 降级路径（不阻断出片） |
+|---|---|---|---|
+| **首帧图 / 概念底图** | **Nano Banana**（内置 `image-generator` 或 `nano-banana-pro` API `gemini-nano-banana-3`） | 内置并发易 `HTTP 503 No capacity`（间歇余量，且输出为 **`.jpg`**）；Free Tier key 报 `HTTP 429 (limit: 0)` | **必须单张串行、遇错止损不盲重试**；素材探测同时兼容 `.png/.jpg`；缺图落盘 `FLOW_PROMPTS.md` 由 **Google AI Pro 网页端**补图 → 再缺直接降级为 **Three.js 3D 程序化场景** |
+| **电影感动态空镜** | **Google Flow**（Veo，AI Pro 网页端，用首帧图驱动 6–8s 静音片段） | 无 CLI 自动化接口 / 额度不足 / 暂未生成 | 有 `assets/flow/<plate>.mp4` 自动优先叠入；无文件降级为 **Nano Banana 静帧 + Ken Burns 慢推** → 再降级为 **Three.js 3D 舞台** |
+| **BGM 纯器乐底床** | **Lyria**（`feuille bgm gen --provider lyria`，需 `.env` `GEMINI_API_KEY` + 支持地区） | 无 `.env` / 地区围栏 / 静默退出无文件 | 降级为 **`bgm-bed` 离线 `local` 合成器乐床**（`--provider local --target-under-db 22`；注意边车文件名为 **`<audio>.wav.json`**） |
+| **稿件校对 / 资料补充** | **Gemini Omni Flash / Gemini Notebook** | 无 API Key / 网络不通 | 降级为本地 `narrative-craft.md` §0.5 零 AI 味正则扫描 + `facts.json` 逐字对账 + 人工通读 |
+| **TTS 旁白** | `edge-tts` 多音色（`personas/voice.md` 在册快照，并发 2 + 退避重试） | 并发高触发 `NoAudioReceived` 限流 | 降并发至 2 + 5 次指数退避重试 + 350ms 节流；仍失败则**显式报错中止**（禁止静音假通过） |
+
+> 凭据一律放仓库根 `.env`（已被 `.gitignore` 排除），探测/日志严禁回显明文密钥。**视觉降级 ≠ 质量放水**：任何外部素材缺失都必须显式标注状态，并保持最终成片通过规格、音画同步、零溢出与关键帧抽查。
 
 ## 边界
 
@@ -282,7 +296,7 @@ WebGL 不可用时自动换成 2D 列表 `gl3Fallback`。`yaw` 直接给地球�
 
 ## References
 
-- [references/narrative-craft.md](references/narrative-craft.md) — 叙事规范：事实是地基，在它之上加脉络性 / 趣味性 / 实例性；三层怎么映射到 storyboard 字段、3D 模板用在哪些节骨眼、发布前的 10 条人工检查
+- [references/narrative-craft.md](references/narrative-craft.md) — 叙事规范：事实地基、零 AI 味铁律（§0.5 日常说话与禁用句式）、脉络/趣味/实例、3D 用法、发布前人工检查
 - [references/style-spec.md](references/style-spec.md) — 视觉规范：色板 / 字号 / 间距 / 固定区几何 / 20 个模板（含 `globe3d` / `tree3d`）的字段与 DOM / 动画与缓动 / 字幕与章节条规格
 - [references/production-playbook.md](references/production-playbook.md) — 从源片拆解到成片的工作流与踩坑：选题 → 章节 → 讲稿 → storyboard 写法 → facts → 构建 → 机检 → 抽帧复核 → 增量迭代
 - [assets/example/README.md](assets/example/README.md) — 正式演示项目（79 beats / 11 章）：页目录、章节表、数据约定

@@ -82,6 +82,7 @@
 
 **`say`（旁白）**
 
+- **零 AI 味铁律**：禁止存在甚至疑似 AI 味的句式（详见 `narrative-craft.md` §0.5）。写完出声念一遍，必须像平时聊天时随口说出来的话；凡带「不是……而是……」「你以为……偏偏相反」、排比口号、浮夸隐喻、强行升华收尾的，一律打回重写。
 - 一条只讲一件事，带一个数字或一个判断；口语，念得出来。
 - 数字写「念法」：「两万零四百二十九帧」；上屏由 `caption` / `data` 写阿拉伯数字 `20429`。
 - 上限 140 字（`normalizeStoryboard` 硬闸）。本片均值 ≈ 55 字/beat。
@@ -368,6 +369,23 @@ CDP 实测：汉语/假名 → YaHei UI、谚文 → Malgun Gothic、天城 → 
 - **「转到哪个经度」和「谁是大标签」要拆开**：`focus` 既让 marker 拿大标签/大点/脉冲环，又把地球转到它正面；b010 想同时露出五大语系，自动 yaw 把其余点转到背面，`facing<=0.02` 的标签 `display:none`，第一版只剩一两个标签。修法：给 globe 加 `yaw` 字段直接指定结束视角经度，`focus` 只控「谁是大标签」；淡出阈值改严（`facing<=0.02` 才隐、0.02→0.18 渐显），标签底加深到 `rgba(2,5,10,.78)`。
 - **实测与降级**：在 headless `--disable-gpu --force-device-scale-factor=1` 的探针页上 WebGL2 可用，1920×834 场景 draw ≈2.9ms/帧、截图 ≈121ms/帧；WebGL 不可用时 `GL3.available()` 为假，`T.globe3d` / `T.tree3d` 改写 2D 列表 `gl3Fallback()`（不报错，也不立体）。`stageHash` 把 `vendor/three.min.js` 也哈希进去——换 vendor 或改 `stage.html` 都会全量重渲。
 - **3D beat 的最终画面必须逐张人眼看标签**：`measure()` 只查标签出不出界，查不出重叠与淡出（那是投影后的中文），b010 / b013 的两轮返工都出在这里。
+
+**P17 — 长片 `edge-tts` 并发 4 路会触发 `NoAudioReceived` 限流（2026-12-25 实测）。** 51 条 4 音色（`Yunyang` / `Yunxi` / `Xiaoxiao` / `Yunjian`，全部从 `personas/voice.md` 在册快照现取）在并发 4 路下跑到 12 条即报 `NoAudioReceived`，逐一单测 4 个音色又全通。修法：**并发降到 2 + 最多 5 次指数退避重试（`1500ms × attempt`）+ 每条新合成后 `350ms` 节流 + 进度每 10 条回显**。实测重试成功自动救回偶发失败（如 `b32`），51/51 全过且命中内容寻址缓存。
+
+**P18 — `bgm-bed` 边车文件是 `<audio>.wav.json`，不是 `<audio>.json`（2026-12-25 实测）。** `feuille bgm gen --provider local --out bgm_raw.wav` 实际产出 `bgm_raw.wav` + **`bgm_raw.wav.json`**。自定义混流脚本若误读 `bgm_raw.json`，会在全部 51 条渲染完后的最后两秒 `ENOENT` 退出（幸好有缓存 0.1s 复用）。读取边车前先对齐 `feuille bgm gen` 的实际命名约定。
+
+**P19 — PowerShell 5.1 + `pnpm exec tsx` 会吞掉或按逗号拆开 `--only=a,b,c`。** 实测用 `pnpm exec tsx build_cinematic.mjs --only=b06,b09,...` 时脚本打出 `0 rendered / 51 reused`（误以为全命中）。修法：**增量筛选同时支持环境变量（如 `$env:ONLY='b06,b09,...'`）和 CLI 旗标**，且启动后第一行打印 `[filter] ONLY=...` 回显——没看到回显就不算生效。
+
+**P20 — 电影级 3D 舞台四坑与视觉质检闭环（2026-12-25，51 beats / 16.27 min 实测）。**
+- **方形星空粒子**：`THREE.PointsMaterial` 不贴 `map` 时渲染硬边方块，离相机近时变成巨大米色方片。必须用程序化圆形径向渐变 `CanvasTexture` + `depthWrite: false` + `AdditiveBlending`，并把粒子推到背景深处。
+- **HUD 读数单一事实源**：`surface3d` 马鞍面曾出现 `内角和 < 180°` 配 `马鞍面 · 约 192°` 的硬矛盾（文案按 `phase` 切阈值，度数按公式算，两套阈值错位）。**符号、文字状态、颜色必须全部从同一个实测数值派生**（纪律 7）。
+- **边界、穿模与真上标**：3D 几何/坐标轴易越界压住顶部标题和底部字幕，需拉远相机或缩轴长；积分薄片放波面前沿避免穿模；3D 标题需走富文本渲染 `e<sup>iθ</sup>` 而非 ASCII `e^(iθ)`；`step`/`timeline` 长副标题人工查有无末尾孤字折行（如 `法）`）。
+- **耗时与只读子代理质检**：1920×1080 软光栅 51 beats（含 11 个 3D 镜头，每条 84–105 动画帧）全量渲染约 **1685s（~28 min）**；因此必须先过预检、有增量缓存、修复走 `ONLY=` 局部重渲。**批量关键帧审核委托只读子代理返回纯文本报告**（避免主会话批量读图触发 TTFT 悬崖）。
+
+**P21 — Google 服务可用优先、不可用即降级 + 防限流三规（2026-12-25 实测）。**
+- **区分两类错误，别混着重试**：Google AI Pro 网页端权益（Nano Banana / Flow / NotebookLM）**不会**自动转成 AI Studio `GEMINI_API_KEY` 付费层额度——Free Tier key 调 `models.list` 返回 `HTTP 200`，但生图返回 **`HTTP 429 RESOURCE_EXHAUSTED (limit: 0)`**（重试无意义，须换付费层 key 或转网页端）。Antigravity 内置 `image-generator`（`gemini-nano-banana-3`）则属**间歇性余量**：并发 6 张/3 张会集体撞 `HTTP 503 No capacity`，单发可成功落盘（如 `plate-01.jpg`）。
+- **防限流三规**：① 生图**单张串行**，不并发打满；② 连续 503 按纪律 17 止损切换降级，不盲目死磕重试；③ **注意内置 `image-generator` 输出 `.jpg` 而非 `.png`**，素材解析器按 `.mp4（Flow）> .png > .jpg（Nano Banana）> Three.js 3D 兜底` 优先级探测。
+- **可选插槽不卡主干**：把英文 Prompt 集中写进 `FLOW_PROMPTS.md`，随时可后补素材并走 `ONLY=` 增量重渲。
 
 ## 11. 做一期新片的最小清单
 
